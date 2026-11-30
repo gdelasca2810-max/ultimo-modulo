@@ -18,10 +18,10 @@ from supabase import create_client
 
 try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan `main` suelto
     from .features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
-                              cargar_zonas, features_vivas, replicas_incremental)
+                              cargar_zonas, features_vivas, inbox, replicas_incremental)
 except ImportError:
     from features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
-                             cargar_zonas, features_vivas, replicas_incremental)
+                             cargar_zonas, features_vivas, inbox, replicas_incremental)
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
 
@@ -778,18 +778,76 @@ def cargar_historial(desde: str, hasta: str, min_mag: float = 4.5, key: str = Qu
     return {"desde": desde, "hasta": hasta, "cargados": len(filas)}
 
 
-def extraer_filtros_historicos(texto: str):
+PALABRAS_RETRO = re.compile(
+    r"96 ?h|antes d(e|el) (ese|este|aquel|esa|esta|aquella)|d[ií]as? antes|previa?s?\b|"
+    r"se cumpli|cumpl[ií]|hubiera|habr[ií]a (avisado|detectado|alertado|activado)|\balerta|anticip|"
+    r"caracter[ií]sticas del proyecto|enjambre",
+    re.I,
+)
+
+MEMORIA_TURNOS = 8
+MEMORIA_DIAS = 30
+
+
+def leer_memoria(sb, chat_id: str) -> list:
+    """Últimos turnos de ESTE chat (cada usuario solo ve el suyo). Sin la tabla, el bot funciona sin memoria."""
+    try:
+        filas = (sb.table("memoria_chat").select("rol,texto,tipo").eq("chat_id", chat_id)
+                 .order("creado", desc=True).limit(MEMORIA_TURNOS).execute().data or [])
+        return list(reversed(filas))
+    except Exception:
+        return []
+
+
+def guardar_memoria(sb, chat_id: str, rol: str, texto: str, tipo: str = "") -> None:
+    try:
+        sb.table("memoria_chat").insert({"chat_id": chat_id, "rol": rol, "tipo": tipo,
+                                         "texto": re.sub(r"<[^>]+>", "", texto or "")[:1500]}).execute()
+        limite = (datetime.now(timezone.utc) - timedelta(days=MEMORIA_DIAS)).isoformat()
+        sb.table("memoria_chat").delete().lt("creado", limite).execute()
+    except Exception as e:
+        print(f"[memoria] {type(e).__name__}", flush=True)
+
+
+def olvidar_memoria(sb, chat_id: str) -> bool:
+    try:
+        sb.table("memoria_chat").delete().eq("chat_id", chat_id).execute()
+        return True
+    except Exception:
+        return False
+
+
+def bloque_memoria(memoria: list) -> str:
+    if not memoria:
+        return ""
+    lineas = "\n".join(f"{'Usuario' if m['rol'] == 'usuario' else 'Bot'}: {m['texto'][:600]}" for m in memoria)
+    return ("\nConversación reciente con este usuario (úsala SOLO para entender referencias como «ese sismo» o "
+            "«y en esa zona»; los datos válidos son siempre los calculados ahora):\n" + lineas + "\n")
+
+
+def es_seguimiento(texto: str, memoria: list) -> bool:
+    """Pregunta corta tras una respuesta histórica/retrospectiva («¿y en Chile?»): sigue siendo histórica."""
+    return bool(memoria) and memoria[-1].get("tipo") in ("historico", "retro") and len(texto) < 80
+
+
+def extraer_filtros_historicos(texto: str, memoria: list | None = None):
     """Devuelve filtros si la pregunta pide sismos pasados concretos; si no, None."""
-    if not PALABRAS_HIST.search(texto):
+    memoria = memoria or []
+    if not (PALABRAS_HIST.search(texto) or PALABRAS_RETRO.search(texto) or es_seguimiento(texto, memoria)):
         return None
     prompt = (
         f"Hoy es {datetime.now(timezone.utc).date().isoformat()}. Si la pregunta pide sismos PASADOS concretos "
         "(por fecha, año, lugar o magnitud), responde SOLO este JSON sin texto extra: "
         '{"historico": true, "desde": "AAAA-MM-DD", "hasta": "AAAA-MM-DD", "min_mag": 6.0, '
-        '"lugar": "palabra clave en inglés como aparece en USGS, p.ej. Chile, Japan, Mexico; vacío si no hay", "limite": 5}. '
+        '"lugar": "palabra clave en inglés como aparece en USGS, p.ej. Chile, Japan, Mexico; vacío si no hay", "limite": 5, '
+        '"retro": false, "dias_antes": 1}. '
         '"ayer" = un día antes de hoy; "anoche" = ayer y hoy. Si dice "fuerte" sin número usa min_mag 5.5. '
+        '"retro": true SOLO si pide revisar/analizar las 96 horas previas a un sismo, o si se cumplió la regla/alerta '
+        'del proyecto antes de ese sismo; entonces desde/hasta deben ser el día de ESE sismo (búscalo en la conversación '
+        'reciente si dice «ese sismo»), limite 1 y min_mag la magnitud aproximada o 5.5. '
+        '"dias_antes": cuántos días antes del sismo evaluar (1 si dice «un día antes», 0 si dice «justo antes»). '
         'Si no es una consulta de sismos pasados responde {"historico": false}. '
-        f"Pregunta: {texto}"
+        + bloque_memoria(memoria) + f"Pregunta: {texto}"
     )
     salida, _ = llamar_llm(prompt)
     m = re.search(r"\{.*\}", salida or "", re.S)
@@ -799,12 +857,15 @@ def extraer_filtros_historicos(texto: str):
         f = json.loads(m.group(0))
         if not f.get("historico"):
             return None
+        retro = bool(f.get("retro"))
         return {
             "desde": str(f["desde"])[:10],
             "hasta": str(f["hasta"])[:10],
             "min_mag": max(4.5, float(f.get("min_mag") or 4.5)),
             "lugar": str(f.get("lugar") or "").strip(),
-            "limite": max(1, min(int(f.get("limite") or 5), 10)),
+            "limite": 1 if retro else max(1, min(int(f.get("limite") or 5), 10)),
+            "retro": retro,
+            "dias_antes": max(0, min(int(f.get("dias_antes") if f.get("dias_antes") is not None else 1), 7)),
         }
     except Exception:
         return None
@@ -815,7 +876,7 @@ def buscar_sismos_pasados(sb, f: dict):
     # Las fechas recientes (últimos 10 días) pueden no estar aún cargadas en la base propia: ir directo a USGS.
     reciente = f["hasta"] >= (datetime.now(timezone.utc) - timedelta(days=10)).date().isoformat()
     if f["desde"] >= HIST_INICIO and not reciente:
-        q = (sb.table("sismos_historicos").select("fecha,mag,lugar,prof")
+        q = (sb.table("sismos_historicos").select("fecha,mag,lugar,prof,lat,lon")
              .gte("fecha", f["desde"]).lte("fecha", f["hasta"] + "T23:59:59")
              .gte("mag", f["min_mag"]))
         if f["lugar"]:
@@ -839,7 +900,7 @@ def buscar_sismos_pasados(sb, f: dict):
         return [], "🌐 Fuente: USGS en tiempo real (no disponible ahora)"
 
 
-def responder_historico(sb, texto_usuario: str, f: dict) -> str:
+def responder_historico(sb, texto_usuario: str, f: dict, memoria: list | None = None) -> str:
     filas, fuente = buscar_sismos_pasados(sb, f)
     datos = "\n".join(
         f"- {x['fecha'][:10]}: M{x['mag']} · {x.get('lugar')} · profundidad {x.get('prof')} km" for x in filas
@@ -853,6 +914,7 @@ def responder_historico(sb, texto_usuario: str, f: dict) -> str:
         f"Termina EXACTAMENTE con esta línea: {fuente}\n\n"
         f"Sismos encontrados:\n{datos}\n"
         + (f"\nConocimiento de apoyo (opcional):\n{ficha}\n" if ficha else "")
+        + bloque_memoria(memoria or [])
         + f"\nPregunta: {texto_usuario}"
     )
     respuesta, errores = llamar_llm(prompt)
@@ -861,13 +923,107 @@ def responder_historico(sb, texto_usuario: str, f: dict) -> str:
     return respuesta
 
 
+def zona_del_sismo(lat, lon):
+    """Zona de vigilancia cuya caja de destino contiene el epicentro (sin alias ni zonas «cercanas»)."""
+    if lat is None or lon is None:
+        return None
+    for zona, d in ZONAS_T3.items():
+        if bool(inbox(np.array([float(lat)]), np.array([float(lon)]), d["dest"])[0]):
+            return zona
+    return None
+
+
+def construir_catalogo_en(t_eval: datetime):
+    """Igual que construir_catalogo_t3 pero a una fecha pasada y sin tocar la caché en vivo (más lento: ~30 s)."""
+    ini = t_eval - timedelta(seconds=W96)
+    recientes = descargar_eventos_usgs(ini, t_eval, 4.0)
+    historia, desde = [], t_eval - timedelta(days=HISTORIA_GK_DIAS)
+    while desde < ini:
+        hasta = min(desde + timedelta(days=TRAMO_HISTORIA_DIAS), ini)
+        historia += descargar_eventos_usgs(desde, hasta, UMBRAL_MAINSHOCK_GK)
+        desde = hasta
+    eventos = sorted({e[0]: e for e in historia + recientes}.values(), key=lambda e: e[1])
+    ts, lat, lon, dep, mag = _columnas(eventos)
+    return Catalogo(ts, lat, lon, dep, mag), len(recientes)
+
+
+def analizar_retrospectivo(sb, f: dict) -> str:
+    """Reconstruye las 96 h previas a un sismo pasado y dice si se habría activado la regla de alerta del proyecto."""
+    filas, fuente = buscar_sismos_pasados(sb, f)
+    if not filas:
+        return ("No encontré ese sismo (" + f["desde"] + ", M" + str(f["min_mag"]) + "+). "
+                "Dime fecha y lugar, o baja la magnitud.")
+    sismo = filas[0]
+    lat, lon = sismo.get("lat"), sismo.get("lon")
+    zona = zona_del_sismo(lat, lon)
+    lugar = sismo.get("lugar") or "lugar desconocido"
+    cabecera = (f"🌍 <b>Sismo analizado:</b> M{sismo['mag']} · {lugar} · {str(sismo['fecha'])[:16].replace('T', ' ')} UTC "
+                f"· profundidad {sismo.get('prof')} km\n\n")
+    if not zona or zona not in artefacto["tasas_zona"]:
+        return (cabecera + "📍 Ese epicentro no cae dentro de la caja de destino de ninguna de las zonas que vigilo, "
+                "así que no tengo una zona con la que evaluarlo (no uso zonas «parecidas»).")
+    t_sismo = datetime.fromisoformat(str(sismo["fecha"]).replace("Z", "+00:00"))
+    if t_sismo.tzinfo is None:
+        t_sismo = t_sismo.replace(tzinfo=timezone.utc)
+    dias = int(f.get("dias_antes", 1))
+    t_eval = t_sismo - timedelta(days=dias) - (timedelta(seconds=1) if dias == 0 else timedelta(0))
+    cat, n_ventana = construir_catalogo_en(t_eval)
+    v = features_vivas({zona: ZONAS_T3[zona]}, cat, int(t_eval.timestamp()))[zona]
+    pred = calcular_prediccion(ConsultaRiesgo(
+        zona=zona, loc200_n96_con=v["loc200_n96_con"], loc200_n96_sin45=v["loc200_n96_sin45"],
+        loc500_n96_con=v["loc500_n96_con"], lat_n96_prof70_150=v["lat_n96_prof70_150"]))
+    mult, prob, base = pred["multiplicador_riesgo"], pred["probabilidad_m65_7d"], pred["tasa_historica_7d"]
+    estado, _, _ = describir_nivel_usuario(mult, prob_7d=prob, tasa_base=base, loc200_con=v["loc200_n96_con"],
+                                           prof70_150=v["lat_n96_prof70_150"], loc500_con=v["loc500_n96_con"])
+    activa = pred["alerta_enjambre"] and mult >= 2.0
+    desde_v, hasta_v = t_eval - timedelta(seconds=W96), t_eval
+    cuando = "justo antes del sismo" if dias == 0 else f"{dias} día(s) antes del sismo"
+    veredicto = ("✅ <b>Sí se habría activado una alerta</b> (multiplicador ≥ 2× y enjambre de ≥ 3 sismos M4,0+ sin réplicas)."
+                 if activa else
+                 "❌ <b>No se habría activado una alerta.</b> La regla exige multiplicador ≥ 2× y un enjambre "
+                 "(≥ 3 sismos M4,0+ sin réplicas a menos de 300 km, probabilidad ≥ 2,5 %).")
+    aviso = ("" if float(sismo["mag"]) >= 6.5 else
+             f"\n\nℹ️ Este sismo es M{sismo['mag']}: el modelo estima M6,5+, así que no es el caso que mide.")
+    return (cabecera
+            + f"📍 <b>Zona de vigilancia:</b> {zona} (el epicentro cae en su caja de destino)\n"
+            + f"📅 <b>Evaluado:</b> {t_eval:%Y-%m-%d %H:%M} UTC ({cuando}); ventana de 96 h: "
+              f"{desde_v:%Y-%m-%d %H:%M} → {hasta_v:%Y-%m-%d %H:%M} UTC\n\n"
+            + "📊 <b>Lo que veía el sistema:</b>\n"
+            + f"• Sismos cercanos (&lt;300 km, M4,0+ de 5–40 km): {v['loc200_n96_con']} "
+              f"({v['loc200_n96_sin45']} sin réplicas)\n"
+            + f"• Sismos en la región (&lt;500 km): {v['loc500_n96_con']}\n"
+            + f"• Sismos de profundidad intermedia (70–150 km, regiones laterales): {v['lat_n96_prof70_150']}\n\n"
+            + f"🚦 <b>Nivel:</b> {estado}\n"
+            + f"⚠️ <b>Probabilidad de M6,5+ en 7 días:</b> {prob * 100:.2f}% (lo habitual: {base * 100:.2f}%) → <b>{mult}x</b>\n\n"
+            + veredicto + aviso
+            + "\n\n<i>Un solo caso no valida el modelo: estima riesgo relativo, no predice terremotos.</i>\n"
+            + "📚 <i>Fuente: " + ("catálogo USGS en tiempo real" if "USGS" in fuente else "base propia + USGS") + f" ({n_ventana} sismos M4,0+ en la ventana)</i>")
+
+
 def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None):
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
 
     sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
-    filtros = extraer_filtros_historicos(texto_usuario)
+    memoria = leer_memoria(sb, chat_id)
+
+    def responder(texto_resp: str, tipo: str) -> None:
+        enviar_respuesta_tg(tg_token, chat_id, msg_id, texto_resp)
+        guardar_memoria(sb, chat_id, "usuario", texto_usuario, tipo)
+        guardar_memoria(sb, chat_id, "bot", texto_resp, tipo)
+
+    filtros = extraer_filtros_historicos(texto_usuario, memoria)
+    if filtros and filtros.get("retro"):
+        msg_id = enviar_progreso_tg(tg_token, chat_id,
+                                    "🕰️ Buscando ese sismo y reconstruyendo las 96 h previas (puede tardar ~30 s)...", msg_id=msg_id)
+        try:
+            resp = analizar_retrospectivo(sb, filtros)
+        except Exception as e:
+            print(f"[retro] {type(e).__name__}: {e}", flush=True)
+            resp = "⚠️ No pude reconstruir ese análisis ahora (USGS no respondió a tiempo). Inténtalo de nuevo en un minuto."
+        responder(resp, "retro")
+        return
     if filtros:
-        enviar_respuesta_tg(tg_token, chat_id, msg_id, responder_historico(sb, texto_usuario, filtros))
+        responder(responder_historico(sb, texto_usuario, filtros, memoria), "historico")
         return
     zonas_db = sb.table("zonas_sismicas").select("*").execute().data or []
 
@@ -948,6 +1104,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
             "Datos calculados en tiempo real (ordenados de mayor a menor probabilidad real):\n"
             + "\n".join(resumen_zonas)
             + bloque_rag
+            + bloque_memoria(memoria)
             + f"\n\nPregunta del usuario: {texto_usuario}"
         )
         respuesta, errores = llamar_llm(prompt)
@@ -957,7 +1114,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     else:
         respuesta = "Falta configurar OPENAI_API_KEY o GEMINI_API_KEY en Render."
 
-    enviar_respuesta_tg(tg_token, chat_id, msg_id, respuesta)
+    responder(respuesta, "riesgo")
 
 
 RAG_DIR = Path(__file__).resolve().parent.parent / "rag" / "conocimiento"
@@ -1070,6 +1227,14 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
     if texto_usuario.startswith("/start"):
         codigo = texto_usuario.partition(" ")[2].strip()
         vincular_telegram(tg_token, chat_id, codigo)
+        return {"ok": True}
+
+    if texto_usuario.startswith("/olvidar"):
+        sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+        ok = olvidar_memoria(sb, chat_id)
+        requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage", timeout=15, json={
+            "chat_id": chat_id,
+            "text": "🧹 Listo: borré lo que recordaba de esta conversación." if ok else "No pude borrar la memoria ahora."})
         return {"ok": True}
 
     msg_id = enviar_progreso_tg(

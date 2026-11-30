@@ -15,7 +15,12 @@
 - [x] Despliegue de Render verificado y `/vigilar` ejecutado (modelo v7 activo, llena multiplicador y probabilidad a 300 km).
 - [x] Desplegar la web: `npx vercel --prod` ejecutado.
 
+## Bot (2026-11-30)
+- [ ] Ejecutar `db/memoria_chat.sql` en Supabase (sin la tabla el bot funciona, pero sin memoria).
+- [ ] Probar en Telegram: «¿hubo un sismo fuerte ayer?» y «mira las 96 horas un día antes de ese sismo».
+
 ## Seguridad
+- [ ] `MCP_AUTH_TOKEN` tiene un valor por defecto en el código (`api/main.py`): definirlo en Render y quitar el por defecto.
 - [ ] Regenerar la clave de OpenAI (se pegó en un chat) y poner límite de gasto mensual.
 - [ ] Revisar que no haya claves en el historial de conversación o en el repo.
 

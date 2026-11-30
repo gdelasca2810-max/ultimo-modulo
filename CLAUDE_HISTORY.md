@@ -9,6 +9,11 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 
+## 2026-11-30 — Bot: sismos recientes, análisis retrospectivo y memoria
+- El bot no reconocía «ayer/anoche/hubo»: ampliado el filtro y las fechas recientes van directo a USGS.
+- Nuevo análisis retrospectivo: dado un sismo pasado, reconstruye las 96 h previas (USGS, mismas features que producción) en la zona cuya caja de destino lo contiene y dice si la regla de alerta se habría activado.
+- Memoria por chat (`memoria_chat`, 8 turnos, 30 días, `/olvidar`). Tests en `tests/test_bot_retro.py`.
+
 ## 2026-11-26 — Modelo v8 regionalizado y herramientas MCP
 - Modelo v8 regionalizado (`api/train_t3_regional.py` y `api/modelo_sismos_v8.joblib`): reglas diferenciadas por régimen (R1 Arcos someros, R2 Subducción fosa, R3 Losa profunda, R4 Fallas baja tasa).
 - API (`api/main.py`) actualizada para soportar v8, calculando predicciones y devolviendo régimen y explicación física.

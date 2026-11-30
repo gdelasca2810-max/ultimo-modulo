@@ -8,6 +8,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 - Deploy backend: Render vía Blueprint `render.yaml` (estático, `public/`, autodeploy). URL: https://ultimo-modulo.onrender.com. Detalle en `docs/deploy/render.md`.
 - Backend real: `api/main.py` (FastAPI + `modelo_sismos_v8.joblib`, fallback v7), `/vigilar?key=CRON_SECRET` → Supabase + Telegram. Frontend en Vercel: https://ultimo-modulo.vercel.app.
 - Métricas en 96 h: `loc200` (mide ≤300 km por compatibilidad, somero 5–40 km), `loc500` (≤500 km) y `prof70_150` (70–150 km en cajas laterales). Modelo v7 multiplicativo activo.
+- Bot de Telegram: memoria por chat (`memoria_chat`, SQL en `db/memoria_chat.sql`, `/olvidar` la borra) y análisis retrospectivo de las 96 h previas a un sismo pasado (USGS, ~30 s).
 - No commitear `.github/workflows/vigilancia_sismica.yml` (GitHub rechaza el push).
 
 ## Mapa de documentos (leer bajo demanda con `@`)
