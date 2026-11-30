@@ -736,7 +736,9 @@ HIST_INICIO = "2015-01-01"
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 PALABRAS_HIST = re.compile(
     r"\b(19|20)\d{2}\b|hist[oó]ric|pasad|hace \d+|mayor(es)? (sismo|terremoto)|"
-    r"(terremoto|sismo) (de|del|en)|[uú]ltim[oa]s? (mes|a[ñn]o|semana)|a[ñn]o pasado",
+    r"(terremoto|sismo) (de|del|en)|[uú]ltim[oa]s? (mes|a[ñn]o|semana|d[ií]as?|horas?)|a[ñn]o pasado|"
+    r"\bayer\b|anoche|anteayer|antier|\brecient|esta semana|semana pasada|este mes|mes pasado|"
+    r"\bhubo\b|\bocurri[oó]\b|\bsucedi[oó]\b|se sinti[oó]|\bhan habido\b|\bha habido\b",
     re.I,
 )
 
@@ -785,6 +787,7 @@ def extraer_filtros_historicos(texto: str):
         "(por fecha, año, lugar o magnitud), responde SOLO este JSON sin texto extra: "
         '{"historico": true, "desde": "AAAA-MM-DD", "hasta": "AAAA-MM-DD", "min_mag": 6.0, '
         '"lugar": "palabra clave en inglés como aparece en USGS, p.ej. Chile, Japan, Mexico; vacío si no hay", "limite": 5}. '
+        '"ayer" = un día antes de hoy; "anoche" = ayer y hoy. Si dice "fuerte" sin número usa min_mag 5.5. '
         'Si no es una consulta de sismos pasados responde {"historico": false}. '
         f"Pregunta: {texto}"
     )
@@ -809,7 +812,9 @@ def extraer_filtros_historicos(texto: str):
 
 def buscar_sismos_pasados(sb, f: dict):
     """Primero la base propia; si no hay datos (o el rango es anterior a la carga), USGS en vivo."""
-    if f["desde"] >= HIST_INICIO:
+    # Las fechas recientes (últimos 10 días) pueden no estar aún cargadas en la base propia: ir directo a USGS.
+    reciente = f["hasta"] >= (datetime.now(timezone.utc) - timedelta(days=10)).date().isoformat()
+    if f["desde"] >= HIST_INICIO and not reciente:
         q = (sb.table("sismos_historicos").select("fecha,mag,lugar,prof")
              .gte("fecha", f["desde"]).lte("fecha", f["hasta"] + "T23:59:59")
              .gte("mag", f["min_mag"]))
