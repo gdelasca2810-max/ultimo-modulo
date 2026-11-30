@@ -353,7 +353,8 @@ def health():
     return {
         "status": "ok",
         "version_modelo": artefacto.get("version", "v1"),
-        "metricas_test": artefacto["metricas_test"],
+        # v7 guarda `metricas_test`; v8 guarda `metricas_test_2024`. Se conserva la clave del contrato.
+        "metricas_test": artefacto.get("metricas_test", artefacto.get("metricas_test_2024", {})),
     }
 
 
