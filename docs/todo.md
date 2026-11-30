@@ -22,6 +22,9 @@
 - [ ] Opcional: registrar los comandos en BotFather (`/setcommands`): riesgo, zona, zonas, ayuda, olvidar.
 - [ ] Geometría: el M7,4 de Attu (51,8°N 177,1°E) cae justo al oeste de la caja de `Alaska/Aleutianas` (empieza en 180°). Decidir con criterio sismológico si se amplía la caja.
 
+## Exploración de indicadores (2026-11-30)
+- [ ] Opcional: confirmar el silencio sísmico (Tonga, Chile/Perú) con catálogo M4,5+ 1990–2014. Ver `docs/exploracion_patrones_2026-11-30.md`.
+
 ## Seguridad
 - [ ] **Definir `MCP_AUTH_TOKEN` en Render con un valor nuevo** (el código ya no tiene valor por defecto; el antiguo `sismo_evaluador_2026` sigue en el historial de git: considerarlo público). Sin la variable, el MCP remoto responde 401.
 - [ ] Regenerar la clave de OpenAI (se pegó en un chat) y poner límite de gasto mensual.

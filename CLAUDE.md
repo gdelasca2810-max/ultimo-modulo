@@ -19,6 +19,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 | Brief (problema, usuarios, alcance) | `docs/brief.md` |
 | Arquitectura, usuarios, RAG | `docs/arquitectura.md` |
 | Modelo de machine learning | `docs/modelo_ml.md` |
+| Exploración de indicadores (lunar, placas, silencio, sismos pequeños…): ninguno mejora al modelo | `docs/exploracion_patrones_2026-11-30.md` |
 | Pendientes | `docs/todo.md` |
 | Despliegue en Vercel | `docs/deploy/vercel.md` |
 | Despliegue en Render | `docs/deploy/render.md` |

@@ -9,6 +9,9 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 
+## 2026-11-30 — Exploración de indicadores
+- Probadas 9 ideas con controles (Kamchatka caso a caso, fases lunares y antípoda, tasa 4d/30d, silencio, placas vecinas PB2002, astronomía, sismos pequeños hasta M1,0 en 3 zonas, modelo combinado y mezcla por zona). Ninguna mejora al modelo; única pista débil: silencio en Tonga y Chile/Perú. Documentado en `docs/exploracion_patrones_2026-11-30.md`; scripts en `scripts/exploracion/`.
+
 ## 2026-11-30 — Bot más fluido
 - Causa de las respuestas largas/erróneas: ordenaba por probabilidad absoluta y usaba la misma plantilla de 6 bloques para todo. Ahora: ranking por multiplicador con nota de la zona más probable «por naturaleza», ficha corta por zona, botones (Detalle / Top de hoy), comandos y aviso de la antigüedad de los datos; el LLM solo para lo abierto (prompt breve) o el detalle. Tests en `tests/test_bot_respuestas.py`.
 - Arreglo de USGS (endtime exclusivo, ±1 día por hora local, magnitud aproximada) tras la evidencia de Telegram.
