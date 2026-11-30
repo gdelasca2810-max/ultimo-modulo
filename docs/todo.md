@@ -33,3 +33,6 @@
 
 ## Decisiones pendientes
 - [ ] Qué commitear: `.vscode/`, `AGENTS.MD`. El workflow `vigilancia_sismica.yml` NO.
+
+## GitHub Actions
+- [ ] **2026-12-01 (pedírselo a Claude):** el workflow `vigilancia_sismica.yml` está desactivado desde 2026-11-30 (cuenta bloqueada por facturación; mandaba correos de fallo). Decidir si se reactiva: recomendado NO, salvo que `agente/vigilante.py` pase a llamar solo a `/vigilar`. Ver memoria `project_workflow_github_desactivado_2026-11-30`.
