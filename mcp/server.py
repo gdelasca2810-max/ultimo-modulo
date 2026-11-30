@@ -279,7 +279,9 @@ def obtener_mcp_asgi_app(token: str = None):
     """Crea la aplicacion ASGI de MCP sobre SSE protegida por Token Bearer para despliegue remoto en Render."""
     from starlette.responses import Response
 
-    token_esperado = token or os.getenv("MCP_AUTH_TOKEN", "sismo_evaluador_2026")
+    token_esperado = token or os.getenv("MCP_AUTH_TOKEN", "")
+    if not token_esperado:
+        raise RuntimeError("Define MCP_AUTH_TOKEN (sin valor por defecto) para exponer el MCP remoto.")
     raw_app = mcp.sse_app()
 
     class MCPAuthMiddleware:

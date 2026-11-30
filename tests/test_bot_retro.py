@@ -116,5 +116,25 @@ class MemoriaPorChat(unittest.TestCase):
         self.assertLessEqual(len(fila["texto"]), 1500)
 
 
+class TokenMcp(unittest.TestCase):
+    def _req(self, auth="", token=""):
+        r = mock.MagicMock()
+        r.headers = {"authorization": auth}
+        r.query_params = {"token": token} if token else {}
+        return r
+
+    def test_sin_token_configurado_el_mcp_queda_cerrado(self):
+        with mock.patch.object(main, "_MCP_TOKEN", ""):
+            self.assertFalse(main._verificar_token(self._req("Bearer ")))
+            self.assertFalse(main._verificar_token(self._req("Bearer sismo_evaluador_2026")))
+
+    def test_token_correcto_y_erroneo(self):
+        with mock.patch.object(main, "_MCP_TOKEN", "abc123"):
+            self.assertTrue(main._verificar_token(self._req("Bearer abc123")))
+            self.assertTrue(main._verificar_token(self._req(token="abc123")))
+            self.assertFalse(main._verificar_token(self._req("Bearer otro")))
+            self.assertFalse(main._verificar_token(self._req()))
+
+
 if __name__ == "__main__":
     unittest.main()

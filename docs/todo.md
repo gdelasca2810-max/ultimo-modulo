@@ -20,7 +20,7 @@
 - [ ] Probar en Telegram: «¿hubo un sismo fuerte ayer?» y «mira las 96 horas un día antes de ese sismo».
 
 ## Seguridad
-- [ ] `MCP_AUTH_TOKEN` tiene un valor por defecto en el código (`api/main.py`): definirlo en Render y quitar el por defecto.
+- [ ] **Definir `MCP_AUTH_TOKEN` en Render con un valor nuevo** (el código ya no tiene valor por defecto; el antiguo `sismo_evaluador_2026` sigue en el historial de git: considerarlo público). Sin la variable, el MCP remoto responde 401.
 - [ ] Regenerar la clave de OpenAI (se pegó en un chat) y poner límite de gasto mensual.
 - [ ] Revisar que no haya claves en el historial de conversación o en el repo.
 

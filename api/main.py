@@ -1,4 +1,5 @@
 import csv
+import hmac
 import io
 import json
 import os
@@ -1253,14 +1254,16 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
 # Implementación directa sin montar sub-app ASGI para máxima compatibilidad.
 # Protocolo MCP/SSE: GET /sse abre el stream; POST /sse envía mensajes.
 
-_MCP_TOKEN = os.getenv("MCP_AUTH_TOKEN", "sismo_evaluador_2026")
+_MCP_TOKEN = os.getenv("MCP_AUTH_TOKEN", "").strip()  # sin valor por defecto: si no está definido, el MCP queda cerrado
+
 
 def _verificar_token(request: Request) -> bool:
-    """Comprueba Bearer token en header o ?token= en query string."""
+    """Comprueba Bearer token en header o ?token= en query string (comparación en tiempo constante)."""
+    if not _MCP_TOKEN:
+        return False
     auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer "):
-        return auth[7:].strip() == _MCP_TOKEN
-    return request.query_params.get("token", "") == _MCP_TOKEN
+    dado = auth[7:].strip() if auth.lower().startswith("bearer ") else request.query_params.get("token", "")
+    return hmac.compare_digest(dado.encode(), _MCP_TOKEN.encode())
 
 
 def _mcp_tools_manifest() -> dict:
@@ -1323,7 +1326,7 @@ async def mcp_sse_stream(request: Request):
     """Endpoint SSE del servidor MCP. Requiere Authorization: Bearer <token> o ?token=<token>."""
     if not _verificar_token(request):
         return Response(
-            content='{"error": "Unauthorized: envíe Authorization: Bearer sismo_evaluador_2026 o ?token=sismo_evaluador_2026"}',
+            content='{"error": "Unauthorized: envíe Authorization: Bearer <token> (MCP_AUTH_TOKEN)"}',
             status_code=401,
             media_type="application/json",
         )
