@@ -136,5 +136,25 @@ class TokenMcp(unittest.TestCase):
             self.assertFalse(main._verificar_token(self._req()))
 
 
+class ElegirSismoYUsgs(unittest.TestCase):
+    FILAS = [{"fecha": "2026-11-28T13:15:07+00:00", "mag": 6.7, "lugar": "Yelizovo, Russia"},
+             {"fecha": "2026-11-30T03:07:41+00:00", "mag": 7.4, "lugar": "Attu, Alaska"}]
+
+    def test_elige_por_magnitud_aproximada_no_por_la_mayor(self):
+        f = {"desde": "2026-11-27", "hasta": "2026-11-29", "fecha_pedida": "2026-11-28", "mag_aprox": 6.7}
+        self.assertEqual(main.elegir_sismo(self.FILAS, f)["lugar"], "Yelizovo, Russia")
+        f = {"desde": "2026-11-28", "hasta": "2026-11-30", "fecha_pedida": "2026-11-29", "mag_aprox": 7.4}
+        self.assertEqual(main.elegir_sismo(self.FILAS, f)["lugar"], "Attu, Alaska")
+
+    def test_usgs_recibe_endtime_exclusivo_un_dia_despues(self):
+        resp = mock.MagicMock()
+        resp.json.return_value = {"features": []}
+        with mock.patch.object(main.requests, "get", return_value=resp) as g:
+            main.buscar_sismos_pasados(None, {"desde": "2026-11-28", "hasta": "2026-11-28", "min_mag": 6.0,
+                                              "lugar": "", "limite": 5})
+        params = g.call_args.kwargs["params"]
+        self.assertEqual((params["starttime"], params["endtime"]), ("2026-11-28", "2026-11-29"))
+
+
 if __name__ == "__main__":
     unittest.main()

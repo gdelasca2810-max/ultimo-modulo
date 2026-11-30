@@ -841,11 +841,12 @@ def extraer_filtros_historicos(texto: str, memoria: list | None = None):
         "(por fecha, año, lugar o magnitud), responde SOLO este JSON sin texto extra: "
         '{"historico": true, "desde": "AAAA-MM-DD", "hasta": "AAAA-MM-DD", "min_mag": 6.0, '
         '"lugar": "palabra clave en inglés como aparece en USGS, p.ej. Chile, Japan, Mexico; vacío si no hay", "limite": 5, '
-        '"retro": false, "dias_antes": 1}. '
+        '"retro": false, "dias_antes": 1, "mag_aprox": null}. '
         '"ayer" = un día antes de hoy; "anoche" = ayer y hoy. Si dice "fuerte" sin número usa min_mag 5.5. '
         '"retro": true SOLO si pide revisar/analizar las 96 horas previas a un sismo, o si se cumplió la regla/alerta '
         'del proyecto antes de ese sismo; entonces desde/hasta deben ser el día de ESE sismo (búscalo en la conversación '
         'reciente si dice «ese sismo»), limite 1 y min_mag la magnitud aproximada o 5.5. '
+        '"mag_aprox": la magnitud que dice el usuario (número) o null. '
         '"dias_antes": cuántos días antes del sismo evaluar (1 si dice «un día antes», 0 si dice «justo antes»). '
         'Si no es una consulta de sismos pasados responde {"historico": false}. '
         + bloque_memoria(memoria) + f"Pregunta: {texto}"
@@ -859,12 +860,23 @@ def extraer_filtros_historicos(texto: str, memoria: list | None = None):
         if not f.get("historico"):
             return None
         retro = bool(f.get("retro"))
+        desde, hasta = str(f["desde"])[:10], str(f["hasta"])[:10]
+        min_mag, mag_aprox = max(4.5, float(f.get("min_mag") or 4.5)), None
+        if f.get("mag_aprox") is not None:
+            mag_aprox = float(f["mag_aprox"])
+            min_mag = max(4.5, mag_aprox - 0.4)  # la magnitud recordada es aproximada (USGS revisa 6.7 -> 6.6, etc.)
+        pedida = desde
+        if desde == hasta:  # el usuario habla en su hora local; USGS en UTC: ±1 día
+            desde = (datetime.fromisoformat(desde) - timedelta(days=1)).date().isoformat()
+            hasta = (datetime.fromisoformat(hasta) + timedelta(days=1)).date().isoformat()
         return {
-            "desde": str(f["desde"])[:10],
-            "hasta": str(f["hasta"])[:10],
-            "min_mag": max(4.5, float(f.get("min_mag") or 4.5)),
+            "desde": desde,
+            "hasta": hasta,
+            "fecha_pedida": pedida,
+            "mag_aprox": mag_aprox,
+            "min_mag": min_mag,
             "lugar": str(f.get("lugar") or "").strip(),
-            "limite": 1 if retro else max(1, min(int(f.get("limite") or 5), 10)),
+            "limite": 10 if retro else max(1, min(int(f.get("limite") or 5), 10)),
             "retro": retro,
             "dias_antes": max(0, min(int(f.get("dias_antes") if f.get("dias_antes") is not None else 1), 7)),
         }
@@ -888,7 +900,8 @@ def buscar_sismos_pasados(sb, f: dict):
     try:
         r = requests.get(
             USGS_URL,
-            params={"format": "geojson", "starttime": f["desde"], "endtime": f["hasta"],
+            params={"format": "geojson", "starttime": f["desde"],
+                    "endtime": (datetime.fromisoformat(f["hasta"]) + timedelta(days=1)).date().isoformat(),  # endtime es exclusivo
                     "minmagnitude": f["min_mag"], "orderby": "magnitude", "limit": 300},
             timeout=40,
         )
@@ -948,13 +961,25 @@ def construir_catalogo_en(t_eval: datetime):
     return Catalogo(ts, lat, lon, dep, mag), len(recientes)
 
 
+def elegir_sismo(filas: list, f: dict) -> dict:
+    """El sismo más parecido a lo pedido: magnitud más cercana a la recordada y, a igualdad, el de fecha más próxima."""
+    pedida = datetime.fromisoformat(f.get("fecha_pedida") or f["desde"]).replace(tzinfo=timezone.utc)
+
+    def distancia(x):
+        t = datetime.fromisoformat(str(x["fecha"]).replace("Z", "+00:00"))
+        t = t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+        dm = abs(float(x["mag"]) - f["mag_aprox"]) if f.get("mag_aprox") is not None else -float(x["mag"])
+        return (round(dm, 1), abs((t - pedida).total_seconds()))
+    return min(filas, key=distancia)
+
+
 def analizar_retrospectivo(sb, f: dict) -> str:
     """Reconstruye las 96 h previas a un sismo pasado y dice si se habría activado la regla de alerta del proyecto."""
     filas, fuente = buscar_sismos_pasados(sb, f)
     if not filas:
         return ("No encontré ese sismo (" + f["desde"] + ", M" + str(f["min_mag"]) + "+). "
                 "Dime fecha y lugar, o baja la magnitud.")
-    sismo = filas[0]
+    sismo = elegir_sismo(filas, f)
     lat, lon = sismo.get("lat"), sismo.get("lon")
     zona = zona_del_sismo(lat, lon)
     lugar = sismo.get("lugar") or "lugar desconocido"
