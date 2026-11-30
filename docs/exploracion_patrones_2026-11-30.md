@@ -5,7 +5,7 @@
 ## Conclusión corta
 - **Ninguna idea probada mejora de forma demostrable al modelo actual.** Ni sola, ni mezclada, ni por zona.
 - Lo único que predice con solidez es lo que ya usa el proyecto: la actividad reciente cercana, sobre todo tras un megaterremoto (secuelas y enjambres). Los sismos fuertes aislados llegan casi siempre **sin señal previa** en estos datos.
-- Hay una única pista débil: el **silencio sísmico** (menos sismos de lo normal en 4 días) en Tonga/Kermadec/NZ y Chile/Perú. Sin confirmar (ver «Pendiente»).
+- La única pista débil, el **silencio sísmico** (menos sismos de lo normal en 4 días) en Tonga/Kermadec/NZ y Chile/Perú, **no se confirmó** con 23 años de datos independientes (1990–2014): ver punto 8.
 - Mensaje honesto para la presentación: el sistema es una **vigilancia de secuelas y enjambres**, no un aviso de sismos aislados.
 
 ## Método (común a todas las pruebas)
@@ -71,6 +71,21 @@ Variables elegidas (la pista más fuerte de cada familia, lista fija): S + {sile
 - Zonas con p = 0,04 (mínimo posible con 24 permutaciones): S+Q en **Chile/Perú** y **Tonga**; mezcla en **Japón NE** y **Salomón/Vanuatu**. Con 40 contrastes se esperan ~2 por azar; salen 4. Y la mezcla **empeora** claramente en otras (PNG −11,8; Filipinas Mindanao −4,6).
 - Que el silencio reaparezca en Tonga y Chile/Perú coincide con la pista del punto 3, pero son los mismos datos (2016–2026): no es confirmación independiente.
 
+### 8. Confirmación independiente del silencio (1990–2014)
+Regla fijada antes de mirar los datos nuevos: silencio = sismos M4,0+ sin réplicas en 4 días con p ≤ 0,05 (Poisson, cola inferior) frente al último año, solo con ≥3 esperados; objetivo M6,5+ (y M6,0+) en los 7 días siguientes; se compara con el resto de días medibles de la misma zona. Catálogo USGS M4,0+ de 1990–2014 (`scripts/exploracion/silencio_confirmacion.py`). La parte 2016–2026 con el mismo código reproduce la pista, lo que valida el método.
+
+| Zona | Periodo | Días en silencio | M6,5+ después | P en silencio vs resto | Razón | IC95 |
+|---|---|---|---|---|---|---|
+| Tonga/Kermadec/NZ | **1990–2014 (independiente)** | 338 | 25 | 7,4 % vs 7,8 % | **0,95** | [0,46 – 1,53] |
+| Tonga/Kermadec/NZ | 1990–2014, objetivo M6,0+ | 338 | 69 | 20,4 % vs 22,1 % | 0,92 | [0,68 – 1,20] |
+| Tonga/Kermadec/NZ | 2016–2026 (ya visto) | 212 | 27 | 12,7 % vs 6,7 % | 1,91 | [1,00 – 3,04] |
+| Chile/Perú | **1990–2014 (independiente)** | 69 | 4 | 5,8 % vs 5,0 % | 1,16 | [0,00 – 3,76] |
+| Chile/Perú | 2016–2026 (ya visto) | 121 | 9 | 7,4 % vs 2,3 % | 3,26 | [0,66 – 8,02] |
+
+- **Tonga: no se replica.** En 23 años independientes el silencio no anticipa nada (0,95 y 0,92). La pista de 2016–2026 fue una coincidencia de ese periodo, o un efecto que no es estable en el tiempo.
+- **Chile/Perú: inconcluso.** Solo 4 eventos tras 69 días en silencio; el intervalo [0,00 – 3,76] no permite afirmar ni descartar nada. La dirección coincide con 2016–2026, pero es la misma situación de pocos episodios.
+- **Conclusión:** el silencio sísmico no queda como indicador. Se cierra la línea salvo que haya catálogos más completos de Chile/Perú.
+
 ## Límites generales
 - Potencia baja: la mayoría de las zonas tiene pocos episodios independientes de M6,5+ (los positivos se agrupan en secuencias). Efectos pequeños o moderados no se detectarían.
 - Un solo objetivo (M6,5+ en 7 días) y ventanas fijas (96 h, 7 d). No se probaron objetivos M6,0+ de forma sistemática, ni interacciones fuera de los árboles.
@@ -79,7 +94,6 @@ Variables elegidas (la pista más fuerte de cada familia, lista fija): S + {sile
 - La regla del proyecto de **no usar variables lunares/astronómicas** queda respaldada por estos resultados.
 
 ## Pendiente (si se quiere seguir)
-1. **Confirmar el silencio con datos anteriores a 2015** (Tonga y Chile/Perú, catálogo M4,5+ 1990–2014 de USGS): es la única pista y es independiente de los datos usados.
-2. Catálogos regionales completos (JMA para Japón, CSN para Chile, GeoNet para NZ) para sismos < M2,5 fuera de EE. UU.
-3. Objetivo M6,0+ (≈3 veces más positivos) para ganar potencia.
-4. Geometría: el M7,4 de Attu (51,8°N 177,1°E) cae justo al oeste de la caja de `Alaska/Aleutianas` (empieza en 180°); decidir con criterio sismológico si se amplía.
+1. Catálogos regionales completos (JMA para Japón, CSN para Chile, GeoNet para NZ) para sismos < M2,5 fuera de EE. UU.
+2. Objetivo M6,0+ (≈3 veces más positivos) para ganar potencia.
+3. Geometría: el M7,4 de Attu (51,8°N 177,1°E) cae justo al oeste de la caja de `Alaska/Aleutianas` (empieza en 180°); decidir con criterio sismológico si se amplía.

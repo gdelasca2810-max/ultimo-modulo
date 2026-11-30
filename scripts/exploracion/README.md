@@ -19,3 +19,4 @@ Requieren además `data/raw/usgs_catalogo_m25_2015_2026.csv` y `data/candidate/z
 | 7 | `descargar_historia.py` → `pequenos_epocas.py` | idem con 1990–2026 |
 | 8 | `desc_california.py` → `california_pequenos.py` | California M ≥ 1,0 |
 | 9 | `mezcla_por_zona.py` | mejor de cada teoría, mezclado y por zona (necesita 4) |
+| 10 | `silencio_confirmacion.py` | confirmación independiente del silencio (1990–2014; descarga USGS) |
