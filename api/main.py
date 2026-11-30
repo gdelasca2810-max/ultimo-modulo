@@ -20,9 +20,11 @@ from supabase import create_client
 try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan `main` suelto
     from .features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                               cargar_zonas, features_vivas, inbox, replicas_incremental)
+    from . import bot_respuestas as br
 except ImportError:
     from features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                              cargar_zonas, features_vivas, inbox, replicas_incremental)
+    import bot_respuestas as br
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
 
@@ -707,28 +709,24 @@ def llamar_llm(prompt: str):
     return respuesta, errores
 
 
-def enviar_respuesta_tg(tg_token: str, chat_id: str, msg_id, respuesta: str) -> None:
+def enviar_respuesta_tg(tg_token: str, chat_id: str, msg_id, respuesta: str, botones: list | None = None) -> None:
+    extra = {"reply_markup": {"inline_keyboard": botones}} if botones else {}
     if msg_id:
         r_final = requests.post(
             f"https://api.telegram.org/bot{tg_token}/editMessageText",
-            json={
-                "chat_id": chat_id,
-                "message_id": msg_id,
-                "text": respuesta,
-                "parse_mode": "HTML",
-            },
+            json={"chat_id": chat_id, "message_id": msg_id, "text": respuesta, "parse_mode": "HTML", **extra},
             timeout=15,
         )
         if not r_final.ok:
             requests.post(
                 f"https://api.telegram.org/bot{tg_token}/editMessageText",
-                json={"chat_id": chat_id, "message_id": msg_id, "text": respuesta},
+                json={"chat_id": chat_id, "message_id": msg_id, "text": respuesta, **extra},
                 timeout=15,
             )
     else:
         requests.post(
             f"https://api.telegram.org/bot{tg_token}/sendMessage",
-            json={"chat_id": chat_id, "text": respuesta, "parse_mode": "HTML"},
+            json={"chat_id": chat_id, "text": respuesta, "parse_mode": "HTML", **extra},
             timeout=15,
         )
 
@@ -781,8 +779,8 @@ def cargar_historial(desde: str, hasta: str, min_mag: float = 4.5, key: str = Qu
 
 PALABRAS_RETRO = re.compile(
     r"96 ?h|antes d(e|el) (ese|este|aquel|esa|esta|aquella)|d[ií]as? antes|previa?s?\b|"
-    r"se cumpli|cumpl[ií]|hubiera|habr[ií]a (avisado|detectado|alertado|activado)|\balerta|anticip|"
-    r"caracter[ií]sticas del proyecto|enjambre",
+    r"se cumpli|cumpl[ií]|hubiera|habr[ií]a (avisado|detectado|alertado|activado)|anticip|"
+    r"caracter[ií]sticas de (nuestra|la|esa) teor",
     re.I,
 )
 
@@ -1026,18 +1024,109 @@ def analizar_retrospectivo(sb, f: dict) -> str:
             + "📚 <i>Fuente: " + ("catálogo USGS en tiempo real" if "USGS" in fuente else "base propia + USGS") + f" ({n_ventana} sismos M4,0+ en la ventana)</i>")
 
 
-def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None):
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+def evaluar_zonas_db(sb) -> list:
+    """Estado actual de cada zona (último /vigilar guardado en Supabase + modelo), ordenado por multiplicador."""
+    evals = []
+    for z in sb.table("zonas_sismicas").select("*").execute().data or []:
+        nombre = z.get("zona")
+        if nombre not in artefacto["tasas_zona"]:
+            continue
+        loc200_con = int(z.get("loc200_n96_con") or 0)
+        loc200_sin45 = int(z.get("loc200_n96_sin45") or 0)
+        loc500_con = int(z.get("loc500_n96_con") or 0)
+        prof70_150 = int(z.get("lat_n96_prof70_150") or 0)
+        pred = calcular_prediccion(ConsultaRiesgo(
+            zona=nombre, loc200_n96_con=loc200_con, loc200_n96_sin45=loc200_sin45,
+            loc500_n96_con=loc500_con, lat_n96_prof70_150=prof70_150))
+        prob, base, mult = pred["probabilidad_m65_7d"], pred["tasa_historica_7d"], pred["multiplicador_riesgo"]
+        estado, frec, _ = describir_nivel_usuario(mult, prob_7d=prob, tasa_base=base, loc200_con=loc200_con,
+                                                  prof70_150=prof70_150, loc500_con=loc500_con)
+        evals.append({"zona": nombre, "prob": prob, "base": base, "mult": mult, "estado": estado, "frec": frec,
+                      "loc200": loc200_con, "sin45": loc200_sin45, "loc500": loc500_con, "prof70": prof70_150,
+                      "actualizado": z.get("actualizado_en")})
+    evals.sort(key=lambda e: (e["mult"], e["sin45"], e["loc200"]), reverse=True)
+    return evals
 
+
+def _linea_zona_llm(e: dict) -> str:
+    return (f"- {e['zona']}: estado={e['estado']}, prob_7d={e['prob'] * 100:.2f}%, "
+            f"habitual_7d={e['base'] * 100:.2f}% ({e['frec']}), multiplicador={e['mult']}x, "
+            f"sismos_cercanos_300km={e['loc200']} ({e['sin45']} sin réplicas y {max(0, e['loc200'] - e['sin45'])} réplicas), "
+            f"sismos_regionales_500km={e['loc500']} (incluye los de 300 km; {max(0, e['loc500'] - e['loc200'])} están en el rango 300–500 km), "
+            f"sismos_prof_intermedia_70_150km_regiones_laterales={e['prof70']}")
+
+
+PROMPT_DETALLE = (
+    "Eres un asistente que explica el riesgo sísmico a ciudadanos sin conocimientos técnicos. "
+    "Responde en español claro usando EXCLUSIVAMENTE etiquetas HTML de Telegram (<b>negrita</b> e <i>cursiva</i>). "
+    "PROHIBIDO usar asteriscos (*) o Markdown. Si escribes símbolos menor que, usa &lt;.\n\n"
+    "REGLA CRÍTICA DE HONESTIDAD: Si 'sismos_cercanos_300km' es 0, NUNCA digas que hay un enjambre sísmico activo; "
+    "explica que no hay temblores cercanos y que la variación se debe únicamente a sismos de profundidad intermedia, a actividad regional o al cálculo estadístico del modelo. "
+    "NUNCA llames «profundos» a los sismos de 70–150 km: son de profundidad intermedia.\n\n"
+    "Usa EXACTAMENTE esta estructura línea por línea (dejando una línea en blanco entre bloques):\n"
+    "📍 <b>Zona analizada:</b> [Nombre exacto de la zona]\n"
+    "🚦 <b>Nivel de actividad actual:</b> [Copia exactamente el 'estado' proporcionado en los datos]\n"
+    "⚠️ <b>Probabilidad de terremoto fuerte (M6.5+ esta semana):</b> <b>[prob_7d]</b> — En esta zona lo habitual en una semana tranquila es [habitual_7d] ([equivalencia en semanas]), por lo que hoy está a <b>[multiplicador]x</b> de su nivel normal.\n"
+    "📊 <b>¿En qué se basa este resultado? (últimas 96 horas):</b>\n"
+    "• Sismos cercanos (&lt;300 km, M4,0+ de 5–40 km): [sismos_cercanos_300km] (de ellos [sin réplicas] no son réplicas)\n"
+    "• Sismos en la región (&lt;500 km, incluye los cercanos): [sismos_regionales_500km] — si los cercanos son 0, aclara que esos sismos están en el rango de 300–500 km, no a menos de 300 km\n"
+    "• Sismos de profundidad intermedia (M4,0+ a 70–150 km, en las regiones de vigilancia de la zona): [sismos_prof_intermedia_70_150km_regiones_laterales]\n"
+    "💡 <b>En palabras simples:</b> [1 o 2 frases muy claras y coherentes con los números reales]\n\n"
+)
+
+PROMPT_BREVE = (
+    "Eres un asistente de riesgo sísmico para ciudadanos. Responde en español, SOLO con etiquetas HTML de Telegram "
+    "(<b>, <i>); PROHIBIDO Markdown o asteriscos; usa &lt; para el símbolo menor que.\n"
+    "Contesta EXACTAMENTE lo que pregunta, en 1 a 5 líneas, sin plantillas, sin encabezados y sin repetir la pregunta.\n"
+    "Reglas: (1) «riesgo ahora» significa un multiplicador alto respecto a la normalidad de la zona con actividad real, "
+    "NO la probabilidad absoluta, que es alta por naturaleza en algunas zonas aunque hoy estén tranquilas. "
+    "(2) Si 'sismos_cercanos_300km' es 0 no hables de enjambre. (3) Los de 70–150 km son de profundidad intermedia, "
+    "no «profundos». (4) Si lo que pide no se puede responder con estos datos (hora exacta de un terremoto, predecir una fecha), "
+    "dilo en una línea. (5) No inventes datos que no estén abajo.\n\n"
+    "Datos calculados (ordenados de mayor a menor multiplicador):\n"
+)
+
+
+def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None):
     sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     memoria = leer_memoria(sb, chat_id)
 
-    def responder(texto_resp: str, tipo: str) -> None:
-        enviar_respuesta_tg(tg_token, chat_id, msg_id, texto_resp)
+    def responder(texto_resp: str, tipo: str, botones: list | None = None) -> None:
+        enviar_respuesta_tg(tg_token, chat_id, msg_id, texto_resp, botones)
         guardar_memoria(sb, chat_id, "usuario", texto_usuario, tipo)
         guardar_memoria(sb, chat_id, "bot", texto_resp, tipo)
 
-    filtros = extraer_filtros_historicos(texto_usuario, memoria)
+    texto = texto_usuario.strip()
+    nombres = list(artefacto["tasas_zona"].keys())
+    cmd, _, arg = texto.partition(" ")
+    cmd = cmd.lower().split("@")[0]
+    if cmd == "/zona" and arg:
+        texto, cmd = arg.strip(), ""  # «/zona Chile» = preguntar por esa zona
+    elif cmd in ("/riesgo", "/top"):
+        cmd = "ranking"
+    elif cmd in ("/ayuda", "/help"):
+        responder(br.construir_ayuda(), "ayuda")
+        return
+    elif cmd == "/zonas":
+        responder(br.construir_lista_zonas(nombres), "ayuda")
+        return
+    elif cmd == "/zona":
+        responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
+        return
+
+    # 1) Preguntas frecuentes: respuesta corta armada por código (sin LLM)
+    pasado = bool(PALABRAS_HIST.search(texto) or PALABRAS_RETRO.search(texto))
+    if cmd == "ranking" or (not pasado and br.es_lista_zonas(texto)):
+        if cmd != "ranking":
+            responder(br.construir_lista_zonas(nombres), "ayuda")
+            return
+    if cmd == "ranking" or (not pasado and br.es_ranking(texto)):
+        texto_r, botones = br.construir_ranking(evaluar_zonas_db(sb))
+        responder(texto_r, "riesgo", botones)
+        return
+
+    # 2) Sismos pasados y análisis retrospectivo (con memoria para «ese sismo», «¿y en Chile?»)
+    filtros = extraer_filtros_historicos(texto, memoria)
     if filtros and filtros.get("retro"):
         msg_id = enviar_progreso_tg(tg_token, chat_id,
                                     "🕰️ Buscando ese sismo y reconstruyendo las 96 h previas (puede tardar ~30 s)...", msg_id=msg_id)
@@ -1049,57 +1138,30 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         responder(resp, "retro")
         return
     if filtros:
-        responder(responder_historico(sb, texto_usuario, filtros, memoria), "historico")
+        responder(responder_historico(sb, texto, filtros, memoria), "historico")
         return
-    zonas_db = sb.table("zonas_sismicas").select("*").execute().data or []
 
-    evaluaciones = []
-    for z in zonas_db:
-        nombre = z.get("zona")
-        if nombre not in artefacto["tasas_zona"]:
-            continue
-        loc200_con = int(z.get("loc200_n96_con") or 0)
-        loc200_sin45 = int(z.get("loc200_n96_sin45") or 0)
-        # T3: loc200_n96_sin45 = M4.5+ sin réplicas; loc200_n96_con incluye además M4.0-4.4 y réplicas.
-        loc200_m45plus = loc200_sin45
-        loc500_con = int(z.get("loc500_n96_con") or 0)
-        prof70_150 = int(z.get("lat_n96_prof70_150") or 0)
+    # 3) Una zona concreta: 3 líneas con botón de detalle (o detalle completo si lo pide)
+    evals = evaluar_zonas_db(sb)
+    zonas_citadas = br.detectar_zonas(texto, nombres) if len(texto) < 120 else []
+    detalle = br.quiere_detalle(texto)
+    if len(zonas_citadas) > 1:
+        texto_a, botones = br.construir_ambiguo(zonas_citadas)
+        responder(texto_a, "riesgo", botones)
+        return
+    if len(zonas_citadas) == 1 and not detalle and br.pregunta_estado(texto):
+        e = next((x for x in evals if x["zona"] == zonas_citadas[0]), None)
+        if e:
+            texto_z, botones = br.construir_zona_breve(e)
+            responder(texto_z, "riesgo", botones)
+            return
 
-        pred = calcular_prediccion(ConsultaRiesgo(
-            zona=nombre,
-            loc200_n96_con=loc200_con,
-            loc200_n96_sin45=loc200_sin45,
-            loc500_n96_con=loc500_con,
-            lat_n96_prof70_150=prof70_150,
-        ))
-        prob_val = pred["probabilidad_m65_7d"]
-        base_val = pred["tasa_historica_7d"]
-        mult = pred["multiplicador_riesgo"]
-        estado_txt, frec_txt, _ = describir_nivel_usuario(
-            mult, prob_7d=prob_val, tasa_base=base_val, loc200_con=loc200_con, prof70_150=prof70_150,
-            loc500_con=loc500_con,
-        )
-
-        evaluaciones.append((
-            prob_val,
-            f"- {nombre}: estado={estado_txt}, prob_7d={prob_val*100:.2f}%, "
-            f"habitual_7d={base_val*100:.2f}% ({frec_txt}), "
-            f"multiplicador={mult}x, sismos_cercanos_300km={loc200_con} ({loc200_m45plus} sin réplicas y {max(0, loc200_con - loc200_sin45)} réplicas), "
-            f"sismos_regionales_500km={loc500_con} (incluye los de 300 km; {max(0, loc500_con - loc200_con)} están en el rango 300–500 km), "
-            f"sismos_prof_intermedia_70_150km_regiones_laterales={prof70_150}"
-        ))
-
-    evaluaciones.sort(key=lambda x: x[0], reverse=True)
-    resumen_zonas = [item[1] for item in evaluaciones]
-
-    msg_id = enviar_progreso_tg(
-        tg_token,
-        chat_id,
-        "🧠 2/2 Predicción calculada. Redactando explicación clara...",
-        msg_id=msg_id,
-    )
-
-    contexto_rag = recuperar_conocimiento(texto_usuario, sb)
+    # 4) Resto: respuesta breve con el LLM (o detalle completo si lo pide)
+    if not (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("OPENAI_API_KEY", "").strip()):
+        responder("Falta configurar OPENAI_API_KEY o GEMINI_API_KEY en Render.", "riesgo")
+        return
+    msg_id = enviar_progreso_tg(tg_token, chat_id, "🧠 Redactando la respuesta...", msg_id=msg_id)
+    contexto_rag = recuperar_conocimiento(texto, sb)
     bloque_rag = ""
     if contexto_rag:
         bloque_rag = (
@@ -1107,40 +1169,18 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
             "no inventes nada fuera de esto y de los datos; si lo usas, añade al final una línea 📚 <i>Fuente: base de conocimiento</i>):\n"
             + "\n".join(f"- {f['contenido']}" for f in contexto_rag)
         )
-    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if gemini_key or openai_key:
-        prompt = (
-            "Eres un asistente que explica el riesgo sísmico a ciudadanos sin conocimientos técnicos. "
-            "Responde en español claro usando EXCLUSIVAMENTE etiquetas HTML de Telegram (<b>negrita</b> e <i>cursiva</i>). "
-            "PROHIBIDO usar asteriscos (*) o Markdown. Si escribes símbolos menor que, usa &lt;.\n\n"
-            "REGLA CRÍTICA DE HONESTIDAD: Si 'sismos_cercanos_300km' es 0, NUNCA digas que hay un enjambre sísmico activo; "
-            "explica que no hay temblores cercanos y que la variación se debe únicamente a sismos de profundidad intermedia, a actividad regional o al cálculo estadístico del modelo. "
-            "NUNCA llames «profundos» a los sismos de 70–150 km: son de profundidad intermedia.\n\n"
-            "Usa EXACTAMENTE esta estructura línea por línea (dejando una línea en blanco entre bloques):\n"
-            "🔎 <b>Tu consulta:</b> [Resumen breve de lo que preguntó el usuario]\n"
-            "📍 <b>Zona analizada:</b> [Nombre exacto de la zona]\n"
-            "🚦 <b>Nivel de actividad actual:</b> [Copia exactamente el 'estado' proporcionado en los datos]\n"
-            "⚠️ <b>Probabilidad de terremoto fuerte (M6.5+ esta semana):</b> <b>[prob_7d]</b> — En esta zona lo habitual en una semana tranquila es [habitual_7d] ([equivalencia en semanas]), por lo que hoy está a <b>[multiplicador]x</b> de su nivel normal.\n"
-            "📊 <b>¿En qué se basa este resultado? (últimas 96 horas):</b>\n"
-            "• Sismos cercanos (&lt;300 km, M4,0+ de 5–40 km): [sismos_cercanos_300km] (de ellos [sin réplicas] no son réplicas)\n"
-            "• Sismos en la región (&lt;500 km, incluye los cercanos): [sismos_regionales_500km] — si los cercanos son 0, aclara que esos sismos están en el rango de 300–500 km, no a menos de 300 km\n"
-            "• Sismos de profundidad intermedia (M4,0+ a 70–150 km, en las regiones de vigilancia de la zona): [sismos_prof_intermedia_70_150km_regiones_laterales]\n"
-            "💡 <b>En palabras simples:</b> [1 o 2 frases muy claras y coherentes con los números reales]\n\n"
-            "Si el usuario pregunta por varias zonas o por las zonas más activas, muestra el Top 3 ordenado por mayor probabilidad real (prob_7d) usando ese mismo formato.\n\n"
-            "Datos calculados en tiempo real (ordenados de mayor a menor probabilidad real):\n"
-            + "\n".join(resumen_zonas)
-            + bloque_rag
-            + bloque_memoria(memoria)
-            + f"\n\nPregunta del usuario: {texto_usuario}"
-        )
-        respuesta, errores = llamar_llm(prompt)
-
-        if not respuesta:
-            respuesta = "⚠️ El asistente de IA tardó demasiado en responder. Inténtalo de nuevo en un minuto. (Probé: " + ", ".join(errores) + ")"
+    if len(zonas_citadas) == 1 and detalle:  # detalle de UNA zona: solo sus datos
+        datos = [_linea_zona_llm(e) for e in evals if e["zona"] == zonas_citadas[0]]
+        base = PROMPT_DETALLE
     else:
-        respuesta = "Falta configurar OPENAI_API_KEY o GEMINI_API_KEY en Render."
-
-    responder(respuesta, "riesgo")
+        datos = [_linea_zona_llm(e) for e in evals]
+        base = PROMPT_BREVE
+    prompt = base + "\n".join(datos) + bloque_rag + bloque_memoria(memoria) + f"\n\nPregunta del usuario: {texto}"
+    respuesta, errores = llamar_llm(prompt)
+    if not respuesta:
+        respuesta = "⚠️ El asistente de IA tardó demasiado en responder. Inténtalo de nuevo en un minuto. (Probé: " + ", ".join(errores) + ")"
+    botones = [[{"text": "Top de hoy", "callback_data": "top"}]] if base is PROMPT_BREVE else None
+    responder(respuesta, "riesgo", botones)
 
 
 RAG_DIR = Path(__file__).resolve().parent.parent / "rag" / "conocimiento"
@@ -1241,6 +1281,30 @@ def bot_info():
 
 @app.post("/telegram-webhook")
 def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
+    cb = update.get("callback_query")
+    if cb:  # pulsación de un botón en línea
+        tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+        chat_id = str(((cb.get("message") or {}).get("chat") or {}).get("id", ""))
+        dato = str(cb.get("data") or "")
+        try:
+            requests.post(f"https://api.telegram.org/bot{tg_token}/answerCallbackQuery",
+                          json={"callback_query_id": cb.get("id")}, timeout=5)
+        except Exception:
+            pass
+        if not chat_id:
+            return {"ok": True}
+        if dato == "top":
+            texto_cb = "/riesgo"
+        elif dato.startswith("det:"):
+            texto_cb = f"Dame el detalle completo de la zona {dato[4:]}"
+        elif dato.startswith("zona:"):
+            texto_cb = f"/zona {dato[5:]}"
+        else:
+            return {"ok": True}
+        msg_id = enviar_progreso_tg(tg_token, chat_id, "⏳ Un momento...")
+        background_tasks.add_task(procesar_consulta_telegram, tg_token, chat_id, texto_cb, msg_id)
+        return {"ok": True}
+
     message = update.get("message") or {}
     chat_id = str((message.get("chat") or {}).get("id", ""))
     texto_usuario = (message.get("text") or "").strip()

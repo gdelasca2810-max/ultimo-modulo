@@ -9,6 +9,10 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 
+## 2026-11-30 — Bot más fluido
+- Causa de las respuestas largas/erróneas: ordenaba por probabilidad absoluta y usaba la misma plantilla de 6 bloques para todo. Ahora: ranking por multiplicador con nota de la zona más probable «por naturaleza», ficha corta por zona, botones (Detalle / Top de hoy), comandos y aviso de la antigüedad de los datos; el LLM solo para lo abierto (prompt breve) o el detalle. Tests en `tests/test_bot_respuestas.py`.
+- Arreglo de USGS (endtime exclusivo, ±1 día por hora local, magnitud aproximada) tras la evidencia de Telegram.
+
 ## 2026-11-30 — Bot: sismos recientes, análisis retrospectivo y memoria
 - El bot no reconocía «ayer/anoche/hubo»: ampliado el filtro y las fechas recientes van directo a USGS.
 - Nuevo análisis retrospectivo: dado un sismo pasado, reconstruye las 96 h previas (USGS, mismas features que producción) en la zona cuya caja de destino lo contiene y dice si la regla de alerta se habría activado.
