@@ -1381,6 +1381,20 @@ async function vincularTelegram() {
   el.textContent = '1) Abre el bot, 2) pulsa «Iniciar», 3) vuelve y recarga esta página.';
 }
 
+async function confirmarPorTelegram(accion, zona) {
+  // Manda la confirmación al Telegram del usuario (si lo vinculó). Nunca bloquea ni rompe el guardado de la alerta.
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) return null;
+    const r = await fetch(API + '/alertas/confirmar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ accion, zona })
+    });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+
 async function guardarAlerta() {
   const msgEl = document.getElementById('alerta-msg');
   msgEl.style.color = ''; msgEl.textContent = '';
@@ -1393,11 +1407,17 @@ async function guardarAlerta() {
   msgEl.style.color = 'var(--ok-ink)';
   msgEl.textContent = `Listo: te avisaremos sobre ${zona} ${textoUmbral(umbral)}.`;
   cargarMisAlertas();
+  confirmarPorTelegram('crear', zona).then(r => {
+    if (r && r.enviado) msgEl.textContent += ' Te mandamos la confirmación a Telegram.';
+    else if (r && r.motivo === 'sin_telegram') msgEl.textContent += ' Vincula Telegram para recibir los avisos y la confirmación.';
+  });
 }
 
 async function borrarAlerta(id) {
+  const zona = (alertasCache.find(a => String(a.id) === String(id)) || {}).zona;
   await db.from('alertas_usuario').delete().eq('id', id);
   cargarMisAlertas();
+  if (zona) confirmarPorTelegram('borrar', zona);
 }
 
 /* ---------- Arranque ---------- */

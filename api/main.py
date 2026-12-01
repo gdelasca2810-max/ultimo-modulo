@@ -1399,6 +1399,63 @@ def vincular_telegram(tg_token: str, chat_id: str, codigo: str) -> None:
                   timeout=15)
 
 
+class ConfirmarAlerta(BaseModel):
+    accion: str  # "crear" | "borrar"
+    zona: str
+
+
+def _texto_umbral(u: float) -> str:
+    if u <= 0.5:
+        return "casi siempre (modo prueba)"
+    if u < 1.3:
+        return "en cuanto suba por encima de lo habitual"
+    if abs(u - 2) < 0.05:
+        return "cuando la actividad llegue al doble de lo normal"
+    return f"cuando la actividad llegue a {str(round(u, 1)).replace('.', ',')} veces lo normal"
+
+
+@app.post("/alertas/confirmar")
+def confirmar_alerta(body: ConfirmarAlerta, request: Request):
+    """La web llama aquí tras crear/borrar una alerta: manda la confirmación al Telegram del usuario.
+    El usuario se identifica con su sesión (JWT de Supabase); el texto sale de la base, no de lo que diga el cliente."""
+    token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Falta la sesión")
+    sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    try:
+        user = sb.auth.get_user(token).user
+    except Exception:
+        raise HTTPException(status_code=401, detail="Sesión no válida")
+    if not user or body.zona not in artefacto["tasas_zona"] or body.accion not in ("crear", "borrar"):
+        raise HTTPException(status_code=400, detail="Solicitud no válida")
+    filas = sb.table("vinculos_telegram").select("chat_id").eq("user_id", user.id).execute().data or []
+    chat_id = filas[0].get("chat_id") if filas else None
+    if not chat_id:
+        return {"enviado": False, "motivo": "sin_telegram"}
+    nombre = br.nombre_llano(body.zona)
+    if body.accion == "borrar":
+        texto = f"🔕 <b>Alerta desactivada</b>\nYa no te avisaré sobre <b>{nombre}</b>. Puedes volver a activarla en la web cuando quieras."
+        botones = None
+    else:
+        alertas = (sb.table("alertas_usuario").select("umbral_multiplicador").eq("user_id", user.id)
+                   .eq("zona", body.zona).execute().data or [])
+        if not alertas:
+            return {"enviado": False, "motivo": "sin_alerta"}
+        umbral = float(alertas[-1]["umbral_multiplicador"])
+        e = next((x for x in evaluar_zonas_db(sb) if x["zona"] == body.zona), None)
+        ahora = f"\n\nAhora mismo: {br.nivel_llano(e)[0]} {br.nivel_llano(e)[1].lower()}" if e else ""
+        texto = (f"🔔 <b>Alerta activada</b>\n📍 {nombre}\n"
+                 f"Te escribiré aquí {_texto_umbral(umbral)}.{ahora}\n\n"
+                 "Puedes quitarla o cambiarla cuando quieras desde la web.")
+        botones = [[{"text": "Ver cómo está ahora", "callback_data": f"det:{body.zona}"[:64]},
+                    {"text": "🛟 Qué hacer", "callback_data": "seg:todo"}]]
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+    r = requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage", timeout=15,
+                      json={"chat_id": chat_id, "text": texto, "parse_mode": "HTML",
+                            **({"reply_markup": {"inline_keyboard": botones}} if botones else {})})
+    return {"enviado": bool(r.ok), "motivo": "" if r.ok else "telegram"}
+
+
 @app.get("/bot-info")
 def bot_info():
     r = requests.get(f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/getMe", timeout=10)

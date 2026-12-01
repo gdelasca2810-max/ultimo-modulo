@@ -118,3 +118,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-01 — Bot: pasada de UX
 - «Ver detalle» ya no usa el LLM: `construir_detalle_zona` (conclusión primero, «en palabras simples», datos de apoyo al final). Mensaje de bienvenida con botones (`/start` sin código), mensajes de espera y de error sin jerga ni listas técnicas (van al log), `PROMPT_BREVE` con reglas de estilo (tono cercano, sin jerga, redirigir lo ajeno a sismos) y botón «Qué puedo preguntar».
+
+## 2026-12-01 — Confirmación de alertas por Telegram
+- Al crear o borrar una alerta en la web, `POST /alertas/confirmar` (sesión de Supabase en `Authorization`) manda al Telegram del usuario un mensaje en lenguaje llano con la región, cuándo avisará y cómo está ahora. La web lo llama tras guardar y avisa si falta vincular Telegram. Requiere `npx vercel --prod` para la web; la API se despliega sola.
