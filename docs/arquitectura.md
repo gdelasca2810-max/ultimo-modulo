@@ -33,6 +33,10 @@ USGS ──► /vigilar (api/main.py, Render) ──► Supabase (zonas_sismicas
 - Rango 200–500 km = `loc500 − loc200` (no es campo nuevo); se muestra en la web y en Telegram para no confundir «regional» con «cercano».
 - Web (`nivelRiesgo`) y Telegram (`describir_nivel_usuario`) usan la misma lógica; sin sismos cerca la etiqueta es «Alza del modelo / solo estadística» y se indica qué impulsa el valor.
 
+## Bot: preguntas por país (sin LLM)
+- `procesar_consulta_telegram` prueba primero `bot_paises.resolver`: «último(s) N terremotos en X», «hace cuánto no hay un terremoto en X», «qué hacer antes/durante/después» (lee `rag/conocimiento/que_hacer.md`). Consulta USGS ordenando por fecha (`starttime` explícito: sin él USGS solo mira 30 días) sobre la caja del país.
+- `config/paises.json`: alias, caja aproximada y `umbral` por país («terremoto» = M>= umbral; «sismo/temblor» = M4,5+; el usuario puede pedir «de 5+»). «Mi país» se pregunta una vez con botones y se guarda en `pais_chat` (`/pais` lo cambia, `/olvidar` lo borra).
+
 ## Modelos del bot de Telegram
 - Orden: OpenAI (`OPENAI_MODEL`, por defecto `gpt-6-luna`, `OPENAI_REASONING=low`) → Gemini (`GEMINI_MODELS`, lista separada por comas). Cada fallo se registra como `[openai]`/`[gemini]` en el log de Render.
 - Variables en Render: `OPENAI_API_KEY`, `GEMINI_API_KEY`, opcionales las anteriores. Probado 2026-11-24: Luna responde; embeddings de OpenAI dieron «no credits», los de Gemini funcionan.

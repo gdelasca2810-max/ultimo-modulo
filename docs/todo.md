@@ -20,6 +20,13 @@
 - [ ] Probar con sesión iniciada y con alguna región en alerta (hoy todas salen ≈1,0×).
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 
+## Bot por país (2026-12-01)
+- [ ] Ejecutar `db/pais_chat.sql` en Supabase (sin la tabla el bot funciona, pero pregunta el país cada vez).
+- [x] Umbrales y cajas de `config/paises.json` revisados con USGS (2016-2026): las cajas se salían a países vecinos, así que cada país tiene `lugar` (filtro por nombre del lugar de USGS) y se bajó el umbral en países de poca sismicidad (El Salvador, Nepal, Honduras, Portugal, Rep. Dominicana, Nueva Zelanda). Añadir países copiando una línea.
+- [ ] Re-ingestar el RAG (`/rag/ingestar`) tras ampliar `rag/conocimiento/que_hacer.md`; queda un fragmento viejo «Preparación» en la tabla `conocimiento` (borrarlo a mano).
+- [ ] Probar en Telegram tras el despliegue en Render: «¿cuál fue el último terremoto en mi país?», «los 3 últimos en Italia», «hace cuánto no hay un terremoto en Chile», «qué hacer antes, durante y después».
+- [ ] Opcional: registrar `/pais` y `/seguridad` en BotFather.
+
 ## Bot (2026-11-30)
 - [ ] Ejecutar `db/memoria_chat.sql` en Supabase (sin la tabla el bot funciona, pero sin memoria).
 - [ ] Probar en Telegram: «¿hubo un sismo fuerte ayer?» y «mira las 96 horas un día antes de ese sismo».

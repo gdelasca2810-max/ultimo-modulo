@@ -134,6 +134,10 @@ def construir_ayuda() -> str:
             "• <b>/riesgo</b> — qué zonas están más elevadas ahora\n"
             "• <b>/zona Chile</b> (o el nombre de una zona) — su estado en 3 líneas\n"
             "• <b>/zonas</b> — lista de zonas que vigilo\n"
+            "• «¿Cuál fue el último terremoto en mi país?» o «Los 3 últimos en Italia» — con mapa\n"
+            "• «¿Hace cuánto no hay un terremoto en Chile?»\n"
+            "• <b>/seguridad</b> — qué hacer antes, durante y después de un sismo\n"
+            "• <b>/pais</b> — elige o cambia «mi país»\n"
             "• «¿Hubo un sismo fuerte ayer?» — sismos pasados (M4,5+)\n"
             "• «Mira las 96 h antes de ese sismo» — si se habría activado la alerta\n"
             "• <b>/olvidar</b> — borro lo que recuerdo de esta conversación")

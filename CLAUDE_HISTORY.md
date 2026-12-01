@@ -102,3 +102,7 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-12-01 — Despliegue y aclaración de CRON_SECRET
 - El usuario desplegó la web con `npx vercel --prod` y la revisó: todo bien. `main` está al día con `origin/main`.
 - `CRON_SECRET` es opcional: sin definir, los endpoints no piden clave. El fallo del cron fue del workflow de GitHub (créditos agotados), no de esto.
+
+## 2026-12-01 — Bot por país y UI con tarjetas
+- Nuevo `api/bot_paises.py` + `config/paises.json` (46 entradas, umbral de «terremoto» por país): últimos N, hace cuánto, `/seguridad` y `/pais`; USGS en vivo ordenado por fecha, tarjetas con mapa y botones; sin LLM.
+- `main.py`: enrutado nuevo antes del histórico, callbacks de botones, «mi país» en `pais_chat`, recorte a 4000 caracteres. 83 pruebas OK (`tests/test_bot_paises.py`).

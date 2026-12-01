@@ -21,10 +21,12 @@ try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan 
     from .features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                               cargar_zonas, features_vivas, inbox, replicas_incremental)
     from . import bot_respuestas as br
+    from . import bot_paises as bp
 except ImportError:
     from features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                              cargar_zonas, features_vivas, inbox, replicas_incremental)
     import bot_respuestas as br
+    import bot_paises as bp
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
 
@@ -710,6 +712,9 @@ def llamar_llm(prompt: str):
 
 
 def enviar_respuesta_tg(tg_token: str, chat_id: str, msg_id, respuesta: str, botones: list | None = None) -> None:
+    if len(respuesta) > 4000:  # Telegram rechaza mensajes de más de 4096 caracteres
+        corte = respuesta.rfind(chr(10), 0, 3900)
+        respuesta = respuesta[:corte if corte > 0 else 3900] + chr(10) + "…"
     extra = {"reply_markup": {"inline_keyboard": botones}} if botones else {}
     if msg_id:
         r_final = requests.post(
@@ -808,8 +813,28 @@ def guardar_memoria(sb, chat_id: str, rol: str, texto: str, tipo: str = "") -> N
         print(f"[memoria] {type(e).__name__}", flush=True)
 
 
+def leer_pais(sb, chat_id: str) -> str | None:
+    """País que el usuario eligió para «mi país». Sin la tabla `pais_chat`, el bot lo vuelve a preguntar."""
+    try:
+        filas = sb.table("pais_chat").select("pais").eq("chat_id", chat_id).limit(1).execute().data or []
+        return filas[0]["pais"] if filas else None
+    except Exception:
+        return None
+
+
+def guardar_pais(sb, chat_id: str, pais: str) -> None:
+    try:
+        sb.table("pais_chat").upsert({"chat_id": chat_id, "pais": pais}, on_conflict="chat_id").execute()
+    except Exception as e:
+        print(f"[pais] {type(e).__name__}", flush=True)
+
+
 def olvidar_memoria(sb, chat_id: str) -> bool:
     try:
+        try:
+            sb.table("pais_chat").delete().eq("chat_id", chat_id).execute()
+        except Exception:
+            pass
         sb.table("memoria_chat").delete().eq("chat_id", chat_id).execute()
         return True
     except Exception:
@@ -1087,7 +1112,8 @@ PROMPT_BREVE = (
 )
 
 
-def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None):
+def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None,
+                               pais_forzado: str | None = None):
     sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     memoria = leer_memoria(sb, chat_id)
 
@@ -1112,6 +1138,33 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         return
     elif cmd == "/zona":
         responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
+        return
+
+    # 0) Preguntas por país (últimos terremotos, hace cuánto, qué hacer) y «mi país»: USGS en vivo, sin LLM
+    ultima = memoria[-1] if memoria else {}
+    clave_pais = bp.detectar_pais(arg) if cmd == "/pais" else None
+    if cmd == "paismenu" or (cmd == "/pais" and not clave_pais):
+        texto_p, botones_p = bp.pedir_pais()
+        responder(texto_p, "pais_pregunta", botones_p)
+        return
+    if not clave_pais and ultima.get("tipo") == "pais_pregunta" and len(texto.split()) <= 3:
+        clave_pais = bp.detectar_pais(texto)  # contestó con el nombre del país
+    if clave_pais:
+        guardar_pais(sb, chat_id, clave_pais)
+        previa = memoria[-2]["texto"] if ultima.get("tipo") == "pais_pregunta" and len(memoria) >= 2 else ""
+        if previa:  # repetir la pregunta que dejó pendiente, ya con el país
+            procesar_consulta_telegram(tg_token, chat_id, previa, msg_id, pais_forzado=clave_pais)
+        else:
+            responder(f"✅ Listo: tu país es <b>{bp.etiqueta(clave_pais)}</b>. Prueba «¿cuál fue el último terremoto en mi país?»", "pais",
+                      [[{"text": "Último terremoto", "callback_data": f"ult:{clave_pais}:1"},
+                        {"text": "⏱️ Hace cuánto", "callback_data": f"hc:{clave_pais}"}]])
+        return
+    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""))
+    if r_pais:
+        if r_pais["tipo"].startswith("pais_") and not r_pais["pedir_pais"]:
+            msg_id = enviar_progreso_tg(tg_token, chat_id, "🌐 Consultando USGS...", msg_id=msg_id)
+        texto_p, botones_p = r_pais["resp"]
+        responder(texto_p, r_pais["tipo"], botones_p)
         return
 
     # 1) Preguntas frecuentes: respuesta corta armada por código (sin LLM)
@@ -1299,6 +1352,17 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
             texto_cb = f"Dame el detalle completo de la zona {dato[4:]}"
         elif dato.startswith("zona:"):
             texto_cb = f"/zona {dato[5:]}"
+        elif dato.startswith("pais:"):
+            texto_cb = f"/pais {dato[5:]}"
+        elif dato == "paismenu":
+            texto_cb = "paismenu"
+        elif dato.startswith("ult:"):
+            _, _, resto = dato.partition(":")
+            texto_cb = "/ultimos " + resto.replace(":", " ")
+        elif dato.startswith("hc:"):
+            texto_cb = f"/hacecuanto {dato[3:]}"
+        elif dato.startswith("seg:"):
+            texto_cb = "/seguridad" + ("" if dato[4:] == "todo" else f" {dato[4:]}")
         else:
             return {"ok": True}
         msg_id = enviar_progreso_tg(tg_token, chat_id, "⏳ Un momento...")
