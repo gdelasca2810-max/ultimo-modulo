@@ -115,3 +115,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-01 — Bot en lenguaje cotidiano
 - Tras revisar chats reales (Madrid, El Salvador): ciudades reconocidas (`ciudades` en `config/paises.json`), «Madrid» a secas = cómo está su país/zona, nombres llanos de zonas (`NOMBRES_LLANOS`), fichas sin jerga (sin «×», «≤300 km», cifras anuales), `/riesgo` sin lista de cifras si todo es normal, «hola»/«¿qué te puedo preguntar?» dan el menú sin LLM. Detalle técnico queda tras «Ver detalle».
+
+## 2026-12-01 — Bot: pasada de UX
+- «Ver detalle» ya no usa el LLM: `construir_detalle_zona` (conclusión primero, «en palabras simples», datos de apoyo al final). Mensaje de bienvenida con botones (`/start` sin código), mensajes de espera y de error sin jerga ni listas técnicas (van al log), `PROMPT_BREVE` con reglas de estilo (tono cercano, sin jerga, redirigir lo ajeno a sismos) y botón «Qué puedo preguntar».

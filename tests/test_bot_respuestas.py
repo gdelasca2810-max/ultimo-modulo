@@ -143,6 +143,24 @@ class Enrutado(unittest.TestCase):
         self.assertIn("Chile centro-sur", texto)
         self.assertNotIn("¿A cuál", texto)
 
+    def test_boton_detalle_es_en_palabras_simples_y_sin_llm(self):
+        env, llm = self._preguntar("/detalle Japon NE")
+        llm.assert_not_called()
+        texto, botones = env[0]
+        self.assertIn("En palabras simples", texto)
+        self.assertIn("Japón (noreste)", texto)
+        self.assertNotIn("multiplicador", texto.lower())
+        self.assertNotIn("×", texto)
+        self.assertTrue(any(b["callback_data"] == "seg:todo" for fila in botones for b in fila))
+        env, llm = self._preguntar("/detalle Zona Inventada")
+        self.assertIn("No encuentro esa zona", env[0][0])
+
+    def test_detalle_nunca_habla_de_enjambre_sin_sismos_cercanos(self):
+        e = ev("Taiwan", 1.6, 0.03, 0.02, "🟡 MODERADO (Actividad en observación)", loc200=0)
+        texto, _ = br.construir_detalle_zona(e)
+        self.assertIn("No hay temblores cercanos", texto)
+        self.assertNotIn("enjambre", texto)
+
     def test_hola_y_que_puedo_preguntar_dan_el_menu_sin_llm(self):
         for t in ("hola", "¿Qué te puedo preguntar?", "ayuda"):
             env, llm = self._preguntar(t)
@@ -167,7 +185,7 @@ class Enrutado(unittest.TestCase):
 class Botones(unittest.TestCase):
     def test_pulsar_un_boton_lanza_la_consulta_correspondiente(self):
         cliente = TestClient(main.app)
-        casos = {"top": "/riesgo", "det:Japon NE": "Dame el detalle completo de la zona Japon NE",
+        casos = {"top": "/riesgo", "det:Japon NE": "/detalle Japon NE", "ayuda": "/ayuda",
                  "zona:Taiwan": "/zona Taiwan"}
         for dato, esperado in casos.items():
             with mock.patch.object(main, "procesar_consulta_telegram") as proc, \

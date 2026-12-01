@@ -999,7 +999,8 @@ def responder_historico(sb, texto_usuario: str, f: dict, memoria: list | None = 
     )
     respuesta, errores = llamar_llm(prompt)
     if not respuesta:
-        respuesta = "⚠️ No pude redactar la respuesta ahora. (Probé: " + ", ".join(errores) + ")\n" + fuente
+        print(f"[llm] historico sin respuesta: {errores}", flush=True)
+        respuesta = "⚠️ No pude redactar la respuesta ahora. Inténtalo de nuevo en un minuto.\n" + fuente
     return respuesta
 
 
@@ -1143,9 +1144,14 @@ PROMPT_DETALLE = (
 )
 
 PROMPT_BREVE = (
-    "Eres un asistente de riesgo sísmico para ciudadanos. Responde en español, SOLO con etiquetas HTML de Telegram "
-    "(<b>, <i>); PROHIBIDO Markdown o asteriscos; usa &lt; para el símbolo menor que.\n"
+    "Eres un asistente de riesgo sísmico para público general de España y Latinoamérica. Responde en español, SOLO con "
+    "etiquetas HTML de Telegram (<b>, <i>); PROHIBIDO Markdown o asteriscos; usa &lt; para el símbolo menor que.\n"
     "Contesta EXACTAMENTE lo que pregunta, en 1 a 5 líneas, sin plantillas, sin encabezados y sin repetir la pregunta.\n"
+    "ESTILO: empieza por la respuesta o conclusión en una frase; tono cercano, tranquilo y de tú, sin alarmar ni minimizar; "
+    "sin jerga (no digas «multiplicador», «M6.5+», «loc200»: di «terremoto fuerte», «más activa de lo normal»); usa los nombres de zona "
+    "como los entiende cualquiera (México y Centroamérica, no «Mexico/Centroam»). Si preguntan algo sin relación con los sismos "
+    "o algo personal, responde en una línea amable y redirige a lo que sí sabes (cómo está un país o ciudad, el último terremoto, qué hacer). "
+    "Si piden predecir cuándo ocurrirá un sismo, explica con calidez que nadie puede y ofrece lo que sí puedes decir.\n"
     "Reglas: (1) «riesgo ahora» significa un multiplicador alto respecto a la normalidad de la zona con actividad real, "
     "NO la probabilidad absoluta, que es alta por naturaleza en algunas zonas aunque hoy estén tranquilas. "
     "(2) Si 'sismos_cercanos_300km' es 0 no hables de enjambre. (3) Los de 70–150 km son de profundidad intermedia, "
@@ -1181,6 +1187,14 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         return
     elif cmd == "/zona":
         responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
+        return
+    elif cmd == "/detalle":  # botón «Ver detalle»: explicación en palabras simples, armada por código
+        e = next((x for x in evaluar_zonas_db(sb) if x["zona"] == arg.strip()), None)
+        if e:
+            texto_d, botones_d = br.construir_detalle_zona(e)
+            responder(texto_d, "riesgo", botones_d)
+        else:
+            responder("No encuentro esa zona ahora mismo. Escribe un país o ciudad y te cuento cómo está.", "ayuda")
         return
 
     if br.es_ayuda(texto):  # «hola», «¿qué te puedo preguntar?»: el menú, no una respuesta del LLM
@@ -1279,8 +1293,11 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     prompt = base + "\n".join(datos) + bloque_rag + bloque_memoria(memoria) + f"\n\nPregunta del usuario: {texto}"
     respuesta, errores = llamar_llm(prompt)
     if not respuesta:
-        respuesta = "⚠️ El asistente de IA tardó demasiado en responder. Inténtalo de nuevo en un minuto. (Probé: " + ", ".join(errores) + ")"
-    botones = [[{"text": "Top de hoy", "callback_data": "top"}]] if base is PROMPT_BREVE else None
+        print(f"[llm] sin respuesta: {errores}", flush=True)  # el detalle técnico va al log, no al usuario
+        respuesta = ("⚠️ Ahora mismo no puedo responder a eso. Inténtalo de nuevo en un minuto, "
+                     "o prueba con el nombre de un país o ciudad.")
+    botones = ([[{"text": "Top de hoy", "callback_data": "top"}, {"text": "❓ Qué puedo preguntar", "callback_data": "ayuda"}]]
+               if base is PROMPT_BREVE else None)
     responder(respuesta, "riesgo", botones)
 
 
@@ -1369,9 +1386,17 @@ def vincular_telegram(tg_token: str, chat_id: str, codigo: str) -> None:
         texto = ("✅ Telegram vinculado. Recibirás aquí tus alertas sísmicas. "
                  "También puedes preguntarme por cualquier zona.") if ok else                 "⚠️ Código no válido. Genera uno nuevo en el panel web."
     else:
-        texto = "👋 Hola. Para recibir alertas, vincula este chat desde el panel web: https://ultimo-modulo.vercel.app"
+        texto = ("👋 <b>¡Hola! Soy tu asistente sísmico.</b>\n"
+                 "Te cuento cómo está la actividad sísmica en tu país o ciudad, cuál fue el último terremoto y qué hacer ante un sismo. "
+                 "No predigo cuándo ocurrirá uno (nadie puede): te digo si la actividad está dentro de lo normal.\n\n"
+                 "👇 Empieza por aquí, o escríbeme un país o una ciudad (por ejemplo «Madrid» o «Lima»).\n"
+                 "🔔 Si quieres recibir alertas, vincula este chat desde la web: https://ultimo-modulo.vercel.app")
+    botones = [[{"text": "📍 Elegir mi país", "callback_data": "paismenu"}],
+               [{"text": "🛟 Qué hacer ante un sismo", "callback_data": "seg:todo"},
+                {"text": "📊 Cómo está el mundo", "callback_data": "top"}]]
     requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                  json={"chat_id": chat_id, "text": texto}, timeout=15)
+                  json={"chat_id": chat_id, "text": texto, "parse_mode": "HTML", "reply_markup": {"inline_keyboard": botones}},
+                  timeout=15)
 
 
 @app.get("/bot-info")
@@ -1397,7 +1422,9 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
         if dato == "top":
             texto_cb = "/riesgo"
         elif dato.startswith("det:"):
-            texto_cb = f"Dame el detalle completo de la zona {dato[4:]}"
+            texto_cb = f"/detalle {dato[4:]}"
+        elif dato == "ayuda":
+            texto_cb = "/ayuda"
         elif dato.startswith("zona:"):
             texto_cb = f"/zona {dato[5:]}"
         elif dato.startswith("pais:"):
@@ -1442,7 +1469,7 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
     msg_id = enviar_progreso_tg(
         tg_token,
         chat_id,
-        "⏳ 1/2 Consultando la red sísmica y calculando probabilidades...",
+        "⏳ Un momento, lo estoy revisando...",
     )
 
     background_tasks.add_task(

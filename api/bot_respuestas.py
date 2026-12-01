@@ -169,6 +169,42 @@ def construir_zona_breve(e: dict, ahora: datetime | None = None):
     return texto, botones
 
 
+def construir_detalle_zona(e: dict, ahora: datetime | None = None):
+    """Detalle para público general, armado por código (sin LLM: instantáneo y sin inventar). Orden UX: primero la
+    conclusión, luego el porqué en palabras simples, al final los datos de apoyo y qué hacer."""
+    icono, frase = nivel_llano(e)
+    loc200, sin45, loc500, prof70 = e["loc200"], e["sin45"], e["loc500"], e["prof70"]
+    if icono == "🔴":
+        simple = (f"Hay {loc200} temblores muy cerca en los últimos 4 días, más de lo habitual: puede ser un grupo de temblores "
+                  "(un «enjambre»). Es una señal para estar atento y repasar qué hacer; no significa que vaya a pasar algo.")
+    elif icono == "🟡" and loc200 == 0:
+        simple = ("No hay temblores cercanos. El nivel sube un poco por temblores de profundidad intermedia o de la región "
+                  "y por el cálculo del modelo. Es una señal leve: basta con estar informado.")
+    elif icono == "🟡":
+        simple = (f"Hubo {loc200} temblor(es) cercano(s) en los últimos 4 días, algo más de lo normal. "
+                  "Es una señal leve: basta con estar informado.")
+    else:
+        simple = ("No hay señales fuera de lo normal. Eso no quiere decir que no pueda haber un terremoto (en esta zona ocurren), "
+                  "pero hoy no hay motivo especial para alarmarse.")
+    frec = f" Lo habitual equivale a un terremoto fuerte {e['frec']}." if e.get("frec") else ""
+    texto = (
+        f"📍 <b>{nombre_llano(e['zona'])}</b>\n"
+        f"{icono} {frase}\n\n"
+        f"💡 <b>En palabras simples</b>\n{simple}\n\n"
+        f"⚠️ <b>Probabilidad esta semana</b>\n"
+        f"Un terremoto fuerte (M6,5 o más): <b>{_n(e['prob'] * 100, 2)} %</b>. Lo habitual en esta zona es {_n(e['base'] * 100, 2)} %.{frec}\n\n"
+        f"📊 <b>Qué he mirado (últimas 96 horas)</b>\n"
+        f"• Temblores cercanos (a menos de 300 km): {loc200}"
+        + (f" ({sin45} sin contar réplicas)" if loc200 else "") + "\n"
+        f"• Temblores en la región (a menos de 500 km): {loc500}\n"
+        f"• Temblores de profundidad intermedia (70–150 km) en los alrededores: {prof70}\n\n"
+        + edad_datos(e.get("actualizado"), ahora)
+    )
+    botones = [[{"text": "🛟 Qué hacer", "callback_data": "seg:todo"}, {"text": "Top de hoy", "callback_data": "top"}],
+               [{"text": "❓ Qué puedo preguntar", "callback_data": "ayuda"}]]
+    return texto, botones
+
+
 AYUDA = re.compile(r"que (te )?(puedo|se puede|podria) (preguntar|pedir)|que sabes( hacer)?|que puedes hacer|"
                    r"para que sirves|como funcionas|como te uso|^ayuda$|^help$|^menu$|^hola$|^buenas?$|^buenos dias$")
 
