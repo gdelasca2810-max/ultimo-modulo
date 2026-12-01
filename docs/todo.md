@@ -21,9 +21,7 @@
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 
 ## Bot por país (2026-12-01)
-- [ ] Ejecutar `db/pais_chat.sql` en Supabase (sin la tabla el bot funciona, pero pregunta el país cada vez).
-- [x] Umbrales y cajas de `config/paises.json` revisados con USGS (2016-2026): las cajas se salían a países vecinos, así que cada país tiene `lugar` (filtro por nombre del lugar de USGS) y se bajó el umbral en países de poca sismicidad (El Salvador, Nepal, Honduras, Portugal, Rep. Dominicana, Nueva Zelanda). Añadir países copiando una línea.
-- [ ] Re-ingestar el RAG (`/rag/ingestar`) tras ampliar `rag/conocimiento/que_hacer.md`; queda un fragmento viejo «Preparación» en la tabla `conocimiento` (borrarlo a mano).
+- [x] `db/pais_chat.sql` ejecutado, bot desplegado en Render y RAG re-ingestado (16 fragmentos); fragmento viejo «Preparación» borrado (2026-12-01).
 - [ ] Probar en Telegram tras el despliegue en Render: «¿cuál fue el último terremoto en mi país?», «los 3 últimos en Italia», «hace cuánto no hay un terremoto en Chile», «qué hacer antes, durante y después».
 - [ ] Opcional: registrar `/pais` y `/seguridad` en BotFather.
 
