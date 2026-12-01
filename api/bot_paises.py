@@ -11,7 +11,10 @@ from pathlib import Path
 
 import requests
 
-from bot_respuestas import normalizar
+try:  # Render importa como paquete (`api.main`); los tests importan los módulos sueltos
+    from .bot_respuestas import normalizar
+except ImportError:
+    from bot_respuestas import normalizar
 
 RAIZ = Path(__file__).resolve().parent.parent
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
