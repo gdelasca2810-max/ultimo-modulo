@@ -147,6 +147,18 @@ class Respuestas(unittest.TestCase):
             bp.resolver("/hacecuanto japon", None)
         self.assertEqual(q.call_args.args[:3], ("japon", 1, 6.5))
 
+    def test_victimas_no_inventa_cifras(self):
+        ev = {**evento(6.2, 30, "5 km S of Amatrice, Italy"), "alert": "yellow", "url": "https://earthquake.usgs.gov/x"}
+        with mock.patch.object(bp, "consultar_usgs", return_value=[ev]):
+            texto, _ = bp.resolver("cuando fue el ultimo terremoto en italia y cuantos fallecidos hubo", None)["resp"]
+        self.assertIn("El último terremoto", texto)
+        self.assertIn("no registra fallecidos confirmados", texto)
+        self.assertIn("amarilla", texto)
+        self.assertIn("ficha de USGS", texto)
+        with mock.patch.object(bp, "consultar_usgs", return_value=[evento()]):
+            texto, _ = bp.resolver("ultimo terremoto en italia", None)["resp"]
+        self.assertNotIn("Víctimas", texto)
+
     def test_no_es_de_este_modulo(self):
         self.assertIsNone(bp.resolver("¿Cómo está Chile hoy?", None))
 

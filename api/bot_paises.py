@@ -43,7 +43,8 @@ RE_SEGURIDAD = re.compile(
 RE_HACE_CUANTO = re.compile(r"hace cuanto|cuanto tiempo (hace|lleva|ha pasado|sin)|desde cuando|cuando fue el ultimo", re.I)
 RE_ULTIMOS = re.compile(r"ultim[oa]s?\b")
 RE_VENTANA = re.compile(r"ultim[oa]s? (mes|ano|semana|dia|hora)")
-RE_MI_PAIS = re.compile(r"\b(mi pais|mi region|mi zona|mi ciudad|donde vivo|donde estoy|por aqui|aqui)\b")
+RE_VICTIMAS = re.compile(r"fallecid|muert|victim|herid|damnific|danos|destrozos|cuantas personas")
+RE_MI_PAIS =re.compile(r"\b(mi pais|mi region|mi zona|mi ciudad|donde vivo|donde estoy|por aqui|aqui)\b")
 RE_MAG = re.compile(r"\b([4-9](?:[.,]\d)?)\s*(?:\+|o m[aá]s|grados)|(?:mayor(?:es)?\s+(?:a|de|que)|magnitud|de magnitud)\s*([4-9](?:[.,]\d)?)")
 RE_FASE = {"antes": re.compile(r"\bantes\b|prepar|previo|prevenc|mochila"),
            "durante": re.compile(r"\bdurante\b|mientras|en el momento|cuando tiembla|cuando ocurre"),
@@ -94,7 +95,7 @@ def detectar_intencion(texto: str) -> dict | None:
     if m:
         mag = float((m.group(1) or m.group(2)).replace(",", "."))
     base = {"n": 1, "terremoto": bool(tema and tema.group(1) == "terremoto"), "mag": mag, "pais": pais,
-            "mi_pais": mi_pais, "fase": None}
+            "mi_pais": mi_pais, "fase": None, "victimas": bool(RE_VICTIMAS.search(t))}
 
     if (RE_SEGURIDAD.search(t) and (tema or any(r.search(t) for r in RE_FASE.values()))) and not re.search(r"\bhubo\b", t):
         fases = [f for f, r in RE_FASE.items() if r.search(t)]
@@ -130,6 +131,7 @@ def consultar_usgs(clave: str, n: int, min_mag: float, desde: str | None = None)
         if patrones and not any(x.search(p.get("place") or "") for x in patrones):
             continue
         filas.append({"mag": p["mag"], "lugar": p.get("place") or "", "lon": c[0], "lat": c[1], "prof": c[2],
+                      "alert": p.get("alert"), "url": p.get("url"),
                       "fecha": datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=p["time"])})  # sirve también antes de 1970
     return filas[:n]
 
@@ -216,6 +218,21 @@ def _botones_pais(clave: str, n: int) -> list:
              {"text": "🌎 Otro país", "callback_data": "paismenu"}]]
 
 
+PAGER = {"green": "🟢 verde: víctimas y daños importantes improbables",
+         "yellow": "🟡 amarilla: se estiman algunas víctimas (menos de 100) y daños localizados",
+         "orange": "🟠 naranja: se estiman cientos de víctimas y daños significativos",
+         "red": "🔴 roja: se estiman más de 1000 víctimas y daños masivos"}
+
+
+def nota_victimas(s: dict) -> str:
+    """USGS no publica fallecidos confirmados: solo la estimación PAGER (cuando existe) y el enlace a la ficha."""
+    est = PAGER.get(s.get("alert") or "", "sin estimación PAGER para este evento")
+    enlace = f' Más datos en la <a href="{s["url"]}">ficha de USGS</a>.' if s.get("url") else ""
+    return ("\n\n🩺 <b>Víctimas:</b> USGS no registra fallecidos confirmados, así que no puedo darte una cifra fiable. "
+            f"Estimación PAGER del evento: {est}.{enlace} "
+            "Para cifras oficiales mira a protección civil o la prensa local.")
+
+
 def responder_ultimos(clave: str, n: int, intencion: dict):
     umbral, aviso = _def_umbral(clave, intencion)
     filas = consultar_usgs(clave, n, umbral)
@@ -227,7 +244,8 @@ def responder_ultimos(clave: str, n: int, intencion: dict):
     cab = f"{PAISES[clave]['bandera']} <b>{'Último' if len(filas) == 1 else f'Últimos {len(filas)}'} "
     cab += f"{tema[:-1] if len(filas) == 1 else tema} en {html.escape(nombre)}</b> (M{_n(umbral)}+)"
     cuerpo = "\n\n".join(tarjeta(s) for s in filas)
-    return f"{cab}\n\n{cuerpo}\n\nℹ️ {aviso} Fuente: USGS.", _botones_pais(clave, len(filas))
+    extra = nota_victimas(filas[0]) if intencion.get("victimas") else ""
+    return f"{cab}\n\n{cuerpo}{extra}\n\nℹ️ {aviso} Fuente: USGS.", _botones_pais(clave, len(filas))
 
 
 def responder_hace_cuanto(clave: str, intencion: dict):
@@ -241,7 +259,8 @@ def responder_hace_cuanto(clave: str, intencion: dict):
     s = filas[0]
     cab = (f"⏱️ El último {'terremoto' if intencion.get('terremoto') and not intencion.get('mag') else 'sismo'} "
            f"de M{_n(umbral)}+ en {nombre} fue <b>{hace_cuanto(s['fecha'])}</b>.")
-    return f"{cab}\n\n{tarjeta(s)}\n\nℹ️ {aviso} Fuente: USGS (catálogo desde {inicio[:4]}).", _botones_pais(clave, 3)
+    extra = nota_victimas(s) if intencion.get("victimas") else ""
+    return f"{cab}\n\n{tarjeta(s)}{extra}\n\nℹ️ {aviso} Fuente: USGS (catálogo desde {inicio[:4]}).", _botones_pais(clave, 3)
 
 
 def _secciones_seguridad() -> dict:
