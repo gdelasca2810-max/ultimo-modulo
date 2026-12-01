@@ -159,6 +159,34 @@ class Respuestas(unittest.TestCase):
             texto, _ = bp.resolver("ultimo terremoto en italia", None)["resp"]
         self.assertNotIn("Víctimas", texto)
 
+    def test_extra_con_busqueda_web(self):
+        ev = {**evento(6.2, 30, "5 km S of Amatrice, Italy"), "alert": "yellow", "url": "https://earthquake.usgs.gov/x"}
+        visto = []
+        def extra(pregunta, descripcion):
+            visto.append((pregunta, descripcion))
+            return "Hubo 3 fallecidos según la prensa."
+        with mock.patch.object(bp, "consultar_usgs", return_value=[ev]):
+            texto, _ = bp.resolver("cuando fue el ultimo terremoto en italia y cuantos fallecidos hubo", None, extra_fn=extra)["resp"]
+        self.assertIn("Información adicional", texto)
+        self.assertIn("Hubo 3 fallecidos", texto)
+        self.assertNotIn("no registra fallecidos", texto)
+        self.assertIn("cuantos fallecidos", visto[0][0])
+        self.assertIn("magnitud 6,2", visto[0][1])
+        self.assertIn("a 5 km al sur de Amatrice", visto[0][1])
+
+    def test_extra_sin_datos_o_con_error_cae_a_la_nota_pager(self):
+        ev = {**evento(), "alert": "green"}
+        for fn in (lambda p, d: None, mock.Mock(side_effect=RuntimeError("x"))):
+            with mock.patch.object(bp, "consultar_usgs", return_value=[ev]):
+                texto, _ = bp.resolver("ultimo terremoto en italia y cuantos muertos", None, extra_fn=fn)["resp"]
+            self.assertIn("no registra fallecidos", texto)
+
+    def test_sin_pregunta_extra_no_llama_a_la_busqueda(self):
+        fn = mock.Mock(return_value="x")
+        with mock.patch.object(bp, "consultar_usgs", return_value=[evento()]):
+            bp.resolver("ultimo terremoto en italia", None, extra_fn=fn)
+        fn.assert_not_called()
+
     def test_no_es_de_este_modulo(self):
         self.assertIsNone(bp.resolver("¿Cómo está Chile hoy?", None))
 

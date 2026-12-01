@@ -106,3 +106,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-12-01 — Bot por país y UI con tarjetas
 - Nuevo `api/bot_paises.py` + `config/paises.json` (46 entradas, umbral de «terremoto» por país): últimos N, hace cuánto, `/seguridad` y `/pais`; USGS en vivo ordenado por fecha, tarjetas con mapa y botones; sin LLM.
 - `main.py`: enrutado nuevo antes del histórico, callbacks de botones, «mi país» en `pais_chat`, recorte a 4000 caracteres. 83 pruebas OK (`tests/test_bot_paises.py`).
+
+## 2026-12-01 — Bot: víctimas y datos extra con búsqueda web
+- Preguntas como «último terremoto en Italia y cuántos fallecidos» ya se responden: USGS da el evento y Gemini con búsqueda de Google (`buscar_extra_web`) completa lo extra con fuentes; si no hay datos fiables, nota PAGER de USGS. Sin clave de Gemini, solo la nota PAGER.

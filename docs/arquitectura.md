@@ -37,6 +37,8 @@ USGS ──► /vigilar (api/main.py, Render) ──► Supabase (zonas_sismicas
 - `procesar_consulta_telegram` prueba primero `bot_paises.resolver`: «último(s) N terremotos en X», «hace cuánto no hay un terremoto en X», «qué hacer antes/durante/después» (lee `rag/conocimiento/que_hacer.md`). Consulta USGS ordenando por fecha (`starttime` explícito: sin él USGS solo mira 30 días) sobre la caja del país.
 - `config/paises.json`: alias, caja aproximada y `umbral` por país («terremoto» = M>= umbral; «sismo/temblor» = M4,5+; el usuario puede pedir «de 5+»). «Mi país» se pregunta una vez con botones y se guarda en `pais_chat` (`/pais` lo cambia, `/olvidar` lo borra).
 
+- Parte «extra» de la pregunta (víctimas, daños, tsunami, réplicas): `buscar_extra_web` (`main.py`) pasa a Gemini con búsqueda de Google los datos ya confirmados por USGS (magnitud, lugar, fecha) y pide solo lo que falta, con fuentes y `SIN_DATOS` si no hay nada fiable. Si falla o no hay datos, el bot da la estimación PAGER de USGS y avisa de que no hay cifra confirmada. Sin la clave de Gemini solo sale la nota PAGER.
+
 ## Modelos del bot de Telegram
 - Orden: OpenAI (`OPENAI_MODEL`, por defecto `gpt-6-luna`, `OPENAI_REASONING=low`) → Gemini (`GEMINI_MODELS`, lista separada por comas). Cada fallo se registra como `[openai]`/`[gemini]` en el log de Render.
 - Variables en Render: `OPENAI_API_KEY`, `GEMINI_API_KEY`, opcionales las anteriores. Probado 2026-11-24: Luna responde; embeddings de OpenAI dieron «no credits», los de Gemini funcionan.

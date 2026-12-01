@@ -44,6 +44,8 @@ RE_HACE_CUANTO = re.compile(r"hace cuanto|cuanto tiempo (hace|lleva|ha pasado|si
 RE_ULTIMOS = re.compile(r"ultim[oa]s?\b")
 RE_VENTANA = re.compile(r"ultim[oa]s? (mes|ano|semana|dia|hora)")
 RE_VICTIMAS = re.compile(r"fallecid|muert|victim|herid|damnific|danos|destrozos|cuantas personas")
+# Parte «extra» de la pregunta que USGS no contiene (víctimas, daños, tsunami, réplicas…): la responde el LLM con búsqueda web.
+RE_EXTRA = re.compile(r"fallecid|muert|victim|herid|damnific|danos|destrozos|cuantas personas|tsunami|replica|consecuencia|que paso|como fue|causo|evacu|colaps|derrumb")
 RE_MI_PAIS =re.compile(r"\b(mi pais|mi region|mi zona|mi ciudad|donde vivo|donde estoy|por aqui|aqui)\b")
 RE_MAG = re.compile(r"\b([4-9](?:[.,]\d)?)\s*(?:\+|o m[aá]s|grados)|(?:mayor(?:es)?\s+(?:a|de|que)|magnitud|de magnitud)\s*([4-9](?:[.,]\d)?)")
 RE_FASE = {"antes": re.compile(r"\bantes\b|prepar|previo|prevenc|mochila"),
@@ -95,7 +97,7 @@ def detectar_intencion(texto: str) -> dict | None:
     if m:
         mag = float((m.group(1) or m.group(2)).replace(",", "."))
     base = {"n": 1, "terremoto": bool(tema and tema.group(1) == "terremoto"), "mag": mag, "pais": pais,
-            "mi_pais": mi_pais, "fase": None, "victimas": bool(RE_VICTIMAS.search(t))}
+            "mi_pais": mi_pais, "fase": None, "victimas": bool(RE_VICTIMAS.search(t)), "extra": bool(RE_EXTRA.search(t)), "texto": texto}
 
     if (RE_SEGURIDAD.search(t) and (tema or any(r.search(t) for r in RE_FASE.values()))) and not re.search(r"\bhubo\b", t):
         fases = [f for f, r in RE_FASE.items() if r.search(t)]
@@ -233,7 +235,27 @@ def nota_victimas(s: dict) -> str:
             "Para cifras oficiales mira a protección civil o la prensa local.")
 
 
-def responder_ultimos(clave: str, n: int, intencion: dict):
+def bloque_extra(evento: dict, intencion: dict, extra_fn) -> str:
+    """Responde lo que USGS no sabe (víctimas, daños…) con búsqueda web; si no hay respuesta fiable, nota de víctimas."""
+    if not intencion.get("extra"):
+        return ""
+    texto = None
+    if extra_fn:
+        try:
+            texto = extra_fn(intencion.get("texto", ""), descripcion_evento(evento))
+        except Exception as e:
+            print(f"[extra] {type(e).__name__}: {e}", flush=True)
+    if texto:
+        return "\n\n🔎 <b>Información adicional (de la web, verifícala en fuentes oficiales):</b>\n" + texto
+    return nota_victimas(evento) if intencion.get("victimas") else ""
+
+
+def descripcion_evento(s: dict) -> str:
+    return (f"terremoto de magnitud {_n(s['mag'])} el {s['fecha']:%Y-%m-%d} (UTC), {lugar_legible(s['lugar'])}, "
+            f"coordenadas {s['lat']}, {s['lon']}, profundidad {s['prof']} km")
+
+
+def responder_ultimos(clave: str, n: int, intencion: dict, extra_fn=None):
     umbral, aviso = _def_umbral(clave, intencion)
     filas = consultar_usgs(clave, n, umbral)
     nombre = PAISES[clave]["nombre"]
@@ -244,11 +266,11 @@ def responder_ultimos(clave: str, n: int, intencion: dict):
     cab = f"{PAISES[clave]['bandera']} <b>{'Último' if len(filas) == 1 else f'Últimos {len(filas)}'} "
     cab += f"{tema[:-1] if len(filas) == 1 else tema} en {html.escape(nombre)}</b> (M{_n(umbral)}+)"
     cuerpo = "\n\n".join(tarjeta(s) for s in filas)
-    extra = nota_victimas(filas[0]) if intencion.get("victimas") else ""
+    extra = bloque_extra(filas[0], intencion, extra_fn)
     return f"{cab}\n\n{cuerpo}{extra}\n\nℹ️ {aviso} Fuente: USGS.", _botones_pais(clave, len(filas))
 
 
-def responder_hace_cuanto(clave: str, intencion: dict):
+def responder_hace_cuanto(clave: str, intencion: dict, extra_fn=None):
     umbral, aviso = _def_umbral(clave, intencion)
     inicio = "1900-01-01" if umbral >= 6.0 else "1973-01-01"
     filas = consultar_usgs(clave, 1, umbral, desde=inicio)
@@ -259,7 +281,7 @@ def responder_hace_cuanto(clave: str, intencion: dict):
     s = filas[0]
     cab = (f"⏱️ El último {'terremoto' if intencion.get('terremoto') and not intencion.get('mag') else 'sismo'} "
            f"de M{_n(umbral)}+ en {nombre} fue <b>{hace_cuanto(s['fecha'])}</b>.")
-    extra = nota_victimas(s) if intencion.get("victimas") else ""
+    extra = bloque_extra(s, intencion, extra_fn)
     return f"{cab}\n\n{tarjeta(s)}{extra}\n\nℹ️ {aviso} Fuente: USGS (catálogo desde {inicio[:4]}).", _botones_pais(clave, 3)
 
 
@@ -286,7 +308,7 @@ def responder_seguridad(fases: list):
     return "\n\n".join(partes) + "\n\n📚 Fuente: base de conocimiento del proyecto.", botones
 
 
-def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = ""):
+def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra_fn=None):
     """Devuelve None (no es de este módulo) o dict {texto, botones, tipo, pedir_pais}.
 
     Comandos internos (los usan los botones): /ultimos <pais> [n], /hacecuanto <pais>, /seguridad [fase].
@@ -320,9 +342,9 @@ def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = ""):
         return {"tipo": "pais_pregunta", "pedir_pais": True, "resp": pedir_pais()}
     try:
         if intencion["tipo"] == "ultimos":
-            resp = responder_ultimos(clave, intencion["n"], intencion)
+            resp = responder_ultimos(clave, intencion["n"], intencion, extra_fn)
         else:
-            resp = responder_hace_cuanto(clave, intencion)
+            resp = responder_hace_cuanto(clave, intencion, extra_fn)
     except Exception as e:
         print(f"[paises] {type(e).__name__}: {e}", flush=True)
         resp = ("⚠️ No pude consultar USGS ahora. Inténtalo de nuevo en un minuto.", _botones_pais(clave, 3))

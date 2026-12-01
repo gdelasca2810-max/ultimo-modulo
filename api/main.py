@@ -1,5 +1,6 @@
 import csv
 import hmac
+import html
 import io
 import json
 import os
@@ -711,6 +712,48 @@ def llamar_llm(prompt: str):
     return respuesta, errores
 
 
+def buscar_extra_web(pregunta: str, evento: str) -> str | None:
+    """Lo que USGS no sabe de un sismo (víctimas, daños, tsunami…): Gemini con búsqueda de Google. Ya conocemos el
+    evento (magnitud, lugar, fecha); el modelo solo busca la parte extra de la pregunta y debe citar fuentes.
+    Devuelve HTML seguro o None si no hay clave, falla o no encuentra nada fiable."""
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_key:
+        return None
+    prompt = (
+        f"Evento confirmado por USGS: {evento}.\n"
+        f"Pregunta del usuario: {pregunta}\n"
+        "Usa la búsqueda web para responder SOLO lo que pregunta más allá de los datos del evento (por ejemplo "
+        "fallecidos, heridos, daños, tsunami, réplicas). Máximo 4 líneas, en español, texto plano (sin markdown, sin listas). "
+        "Reglas: no inventes cifras; si las fuentes difieren, da el rango y di que es aproximado; si no encuentras "
+        "información fiable sobre ESTE evento, responde exactamente: SIN_DATOS."
+    )
+    modelo = ([m.strip() for m in os.getenv("GEMINI_MODELS", "").split(",") if m.strip()] or ["gemini-flash-latest"])[0]
+    try:
+        r = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={gemini_key}",
+            json={"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}]},
+            timeout=45,
+        )
+    except requests.RequestException as e:
+        print(f"[extra] {type(e).__name__}", flush=True)
+        return None
+    if not r.ok:
+        print(f"[extra] gemini {r.status_code}: {r.text[:120]}", flush=True)
+        return None
+    cand = (r.json().get("candidates") or [{}])[0]
+    texto = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
+    if not texto or "SIN_DATOS" in texto:
+        return None
+    texto = html.escape(re.sub(r"[*_#`]+", "", texto))[:900]
+    fuentes, vistos = [], set()
+    for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []):
+        w = ch.get("web") or {}
+        if w.get("uri") and w.get("title") and w["title"] not in vistos and len(fuentes) < 2:
+            vistos.add(w["title"])
+            fuentes.append(f'<a href="{html.escape(w["uri"], quote=True)}">{html.escape(w["title"])}</a>')
+    return texto + ("\n📎 Fuentes: " + ", ".join(fuentes) if fuentes else "")
+
+
 def enviar_respuesta_tg(tg_token: str, chat_id: str, msg_id, respuesta: str, botones: list | None = None) -> None:
     if len(respuesta) > 4000:  # Telegram rechaza mensajes de más de 4096 caracteres
         corte = respuesta.rfind(chr(10), 0, 3900)
@@ -1159,7 +1202,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                       [[{"text": "Último terremoto", "callback_data": f"ult:{clave_pais}:1"},
                         {"text": "⏱️ Hace cuánto", "callback_data": f"hc:{clave_pais}"}]])
         return
-    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""))
+    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""), buscar_extra_web)
     if r_pais:
         if r_pais["tipo"].startswith("pais_") and not r_pais["pedir_pais"]:
             msg_id = enviar_progreso_tg(tg_token, chat_id, "🌐 Consultando USGS...", msg_id=msg_id)
