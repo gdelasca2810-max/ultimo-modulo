@@ -15,8 +15,8 @@
 - [x] Despliegue de Render verificado y `/vigilar` ejecutado (modelo v7 activo, llena multiplicador y probabilidad a 300 km).
 - [x] Desplegar la web: `npx vercel --prod` ejecutado.
 
-## Web: tablero (2026-12-01)
-- [ ] Desplegar: `npx vercel --prod` (el tablero está en `public/index.html`, probado en local con datos reales y en vista móvil de 390 px).
+## Web: tablero y panel plegable (2026-12-01)
+- [ ] Desplegar: `npx vercel --prod` (tablero + panel plegable + carrusel + botón del bot; probado en local con datos reales, sesión simulada y vista móvil de 390 px). Después revisar en el móvil real.
 - [ ] Probar con sesión iniciada y con alguna región en alerta (hoy todas salen ≈1,0×).
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 

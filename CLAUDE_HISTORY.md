@@ -9,6 +9,9 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 
+## 2026-12-01 — Web: panel plegable, carrusel y botón del bot
+- Rediseño elegido por el usuario (opción B de 2 mockups): usuario y Telegram en la barra superior, franja de 4 indicadores con autoavance (con sesión), acordeón con «Mis alertas», «Todas las regiones vigiladas» y «Cómo leer estos datos» (guía como lista de conceptos + detalle), botón «Ver todas las regiones» que abre y desplaza como «Activar mis alertas», y botón del bot rosa/violeta con robot y onda. Paleta de estado validada con `validate_palette.js` (verde de la barra oscurecido a `#14975f`). Probado en navegador (sin sesión, sesión simulada y 390 px). Pendiente: `npx vercel --prod`.
+
 ## 2026-12-01 — Web: pestaña «Tablero»
 - Mockup interactivo (artefacto) aprobado por el usuario y llevado a `public/index.html`: vista alternativa al mapa con territorios coloreados por estado (misma lógica `nivelRiesgo`), ficha «veces lo normal», zoom por continente, «solo elevadas», panel de detalle con accesos al mapa real, la tabla y la creación de alertas. Probado en navegador con datos reales y en 390 px. Pendiente: `npx vercel --prod` por el usuario.
 - Formulario de acceso: ahora es un `<form>`; Enter en el correo o la contraseña inicia sesión (antes solo el botón «Entrar»).
