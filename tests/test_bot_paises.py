@@ -196,14 +196,16 @@ class Respuestas(unittest.TestCase):
         texto, botones = r["resp"]
         self.assertEqual(r["tipo"], "pais_riesgo")
         self.assertIn("El Salvador", texto)
-        self.assertIn("Mexico/Centroam", texto)
-        self.assertNotIn("Taiwan", texto)
-        self.assertIn("dentro de la zona", texto)
+        self.assertIn("México y Centroamérica", texto)
+        self.assertNotIn("Taiwán", texto)
+        self.assertIn("dentro de esta zona", texto)
+        self.assertNotIn("×", texto)  # sin jerga técnica
 
     def test_riesgo_proximo_ano_con_mi_pais_guardado(self):
         texto, _ = bp.resolver("dime el riesgo para el proximo año", "el_salvador", evals_fn=self._evals)["resp"]
-        self.assertIn("solo estima los próximos 7 días", texto)
-        self.assertIn("~", texto)
+        self.assertIn("nadie puede predecir", texto)
+        self.assertIn("próximos 7 días", texto)
+        self.assertNotIn("~", texto)  # sin cifras anuales alarmantes
 
     def test_riesgo_pais_sin_zona_no_inventa(self):
         texto, _ = bp.resolver("cual es el riesgo en Italia", None, evals_fn=self._evals)["resp"]
@@ -213,6 +215,18 @@ class Respuestas(unittest.TestCase):
     def test_riesgo_sin_pais_ni_plazo_largo_sigue_el_flujo_normal(self):
         for t in ("¿qué zona tiene más riesgo?", "riesgo hoy", "¿hubo riesgo en Chile ayer?"):
             self.assertIsNone(bp.resolver(t, "chile", evals_fn=self._evals), t)
+
+    def test_ciudad_a_secas_da_el_riesgo_de_su_pais(self):
+        r = bp.resolver("MAdrid", None, evals_fn=self._evals)
+        self.assertEqual(r["tipo"], "pais_riesgo")
+        self.assertIn("no tiene una zona que cubra España", r["resp"][0])
+        texto, _ = bp.resolver("San Salvador", None, evals_fn=self._evals)["resp"]
+        self.assertIn("México y Centroamérica", texto)
+
+    def test_y_en_peru_tras_ultimos_repite_ultimos(self):
+        with mock.patch.object(bp, "consultar_usgs", return_value=[evento()]):
+            r = bp.resolver("¿y en Perú?", None, ultima_tipo="pais_ultimos", evals_fn=self._evals)
+        self.assertEqual(r["tipo"], "pais_ultimos")
 
     def test_zonas_de_paises_existen_en_el_modelo(self):
         import json

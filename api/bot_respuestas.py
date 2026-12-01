@@ -88,6 +88,54 @@ def _fecha_datos(evals: list) -> str | None:
     return max(fechas) if fechas else None
 
 
+# Nombres que entiende cualquiera (el nombre técnico de la zona sigue siendo la clave interna y la de los botones).
+NOMBRES_LLANOS = {
+    "Alaska/Aleutianas": "Alaska y las Aleutianas",
+    "Antillas/Caribe": "Antillas (Caribe)",
+    "Chile Central/Sur": "Chile centro-sur",
+    "Chile/Peru (Lima-Valpo)": "Perú y Chile (de Lima a Valparaíso)",
+    "Costa O EEUU": "Costa oeste de EE. UU.",
+    "Filipinas Luzon": "Filipinas (Luzón)",
+    "Filipinas Mindanao": "Filipinas (Mindanao)",
+    "Indonesia Banda/Timor": "Indonesia (Banda y Timor)",
+    "Indonesia Sonda": "Indonesia (Sonda, Sumatra y Java)",
+    "Japon NE": "Japón (noreste)",
+    "Japon Nankai/Kyushu": "Japón (Nankai y Kyushu)",
+    "Kamchatka/Kuriles": "Kamchatka y Kuriles",
+    "Mediterraneo": "Mediterráneo oriental (Grecia y Turquía)",
+    "Mexico/Centroam": "México y Centroamérica",
+    "PNG/Nueva Bretana": "Papúa Nueva Guinea",
+    "Salomon/Vanuatu": "Islas Salomón y Vanuatu",
+    "Sandwich del Sur": "Islas Sandwich del Sur",
+    "Taiwan": "Taiwán",
+    "Tonga/Kermadec/NZ": "Tonga, Kermadec y Nueva Zelanda",
+    "Venezuela/Caribe": "Venezuela y Caribe",
+}
+
+
+def nombre_llano(zona: str) -> str:
+    return NOMBRES_LLANOS.get(zona, zona)
+
+
+def nivel_llano(e: dict) -> tuple:
+    """(icono, frase en lenguaje cotidiano) a partir del estado calculado por el modelo."""
+    estado = e.get("estado", "")
+    if estado.startswith("🔴"):
+        return "🔴", "Hay actividad inusual: conviene estar atento y repasar qué hacer ante un sismo."
+    if estado.startswith("🟡"):
+        return "🟡", "Está algo más activa de lo normal: conviene estar atento a las noticias."
+    return "🟢", "Está tranquila: dentro de lo habitual."
+
+
+def ficha_llana(e: dict) -> str:
+    """Ficha de una zona para público general: nivel en una frase y un solo número con su referencia."""
+    icono, frase = nivel_llano(e)
+    return (f"📍 <b>{nombre_llano(e['zona'])}</b>\n"
+            f"{icono} {frase}\n"
+            f"⚠️ Probabilidad de un terremoto fuerte (M6,5 o más) en los próximos 7 días: <b>{_n(e['prob'] * 100)} %</b> "
+            f"(lo habitual en esta zona: {_n(e['base'] * 100)} %).")
+
+
 def construir_ranking(evals: list, ahora: datetime | None = None, n: int = 3):
     """«¿Qué zona tiene más riesgo ahora?» = la que más se aleja de SU normal con actividad real, no la de mayor
     probabilidad absoluta (que es alta por naturaleza en algunas zonas aunque hoy estén tranquilas)."""
@@ -96,58 +144,58 @@ def construir_ranking(evals: list, ahora: datetime | None = None, n: int = 3):
     en_alerta = sorted((e for e in evals if e["estado"].startswith("🔴")), key=lambda e: e["mult"], reverse=True)
     por_mult = sorted(evals, key=lambda e: (e["mult"], e["sin45"], e["loc200"]), reverse=True)
     if en_alerta:
-        cab = f"🔴 <b>{len(en_alerta)} zona(s) en alerta ahora:</b>"
+        cab = f"🔴 <b>{len(en_alerta)} zona(s) con actividad inusual ahora:</b>"
         mostrar = en_alerta[:5]
     elif por_mult[0]["mult"] >= 1.3:
-        cab = "🟡 <b>Ninguna zona está en alerta; estas tienen más actividad de lo normal:</b>"
+        cab = "🟡 <b>Ninguna zona en alerta, pero estas están más activas de lo normal:</b>"
         mostrar = [e for e in por_mult if e["mult"] >= 1.3][:n]  # solo las realmente elevadas
     else:
-        cab = "🟢 <b>Ahora mismo todas las zonas están dentro de lo habitual.</b>\nLas más altas respecto a su normal:"
+        cab = "🟢 <b>Todo tranquilo.</b> Ninguna zona vigilada tiene hoy actividad fuera de lo habitual."
         mostrar = por_mult[:n]
     lineas = [cab]
-    for i, e in enumerate(mostrar, 1):
-        lineas.append(f"{i}. <b>{e['zona']}</b> — {_n(e['mult'])}× lo normal · {_n(e['prob'] * 100)} % "
-                      f"(normal {_n(e['base'] * 100)} %) · {e['loc200']} sismo(s) a ≤300 km")
-    mayor = max(evals, key=lambda e: e["prob"])
-    if mayor["zona"] not in {e["zona"] for e in mostrar}:
-        lineas.append(f"\nℹ️ Por su naturaleza, la de mayor probabilidad de base es <b>{mayor['zona']}</b> "
-                      f"({_n(mayor['prob'] * 100)} %), pero hoy está en {_n(mayor['mult'])}× su nivel habitual.")
-    lineas.append("\n" + edad_datos(_fecha_datos(evals), ahora))
-    botones = [[{"text": f"Detalle: {e['zona']}", "callback_data": f"det:{e['zona']}"[:64]}] for e in mostrar[:3]]
+    for i, e in enumerate(mostrar if not cab.startswith("🟢") else [], 1):  # todo normal: sin lista de cifras
+        veces = f"{_n(e['mult'])} veces lo habitual" if e["mult"] >= 1.3 else "dentro de lo habitual"
+        lineas.append(f"{i}. <b>{nombre_llano(e['zona'])}</b> — {veces} · terremoto fuerte en 7 días: {_n(e['prob'] * 100)} %")
+    lineas.append("\n💬 Escribe el nombre de un país o ciudad para ver su zona.")
+    lineas.append(edad_datos(_fecha_datos(evals), ahora))
+    botones = [[{"text": f"Detalle: {nombre_llano(e['zona'])}"[:40], "callback_data": f"det:{e['zona']}"[:64]}] for e in mostrar[:3]]
     return "\n".join(lineas), botones
 
 
 def construir_zona_breve(e: dict, ahora: datetime | None = None):
-    texto = (
-        f"📍 <b>{e['zona']}</b> — {e['estado']}\n"
-        f"⚠️ M6,5+ en 7 días: <b>{_n(e['prob'] * 100, 2)} %</b> (normal {_n(e['base'] * 100, 2)} %) → {_n(e['mult'], 2)}×\n"
-        f"🔎 Últimas 96 h: {e['loc200']} sismos a ≤300 km · {e['loc500']} a ≤500 km · {e['prof70']} de profundidad intermedia\n"
-        + edad_datos(e.get("actualizado"), ahora)
-    )
+    texto = ficha_llana(e) + "\n" + edad_datos(e.get("actualizado"), ahora)
     botones = [[{"text": "Ver detalle", "callback_data": f"det:{e['zona']}"[:64]},
                 {"text": "Top de hoy", "callback_data": "top"}]]
     return texto, botones
 
 
+AYUDA = re.compile(r"que (te )?(puedo|se puede|podria) (preguntar|pedir)|que sabes( hacer)?|que puedes hacer|"
+                   r"para que sirves|como funcionas|como te uso|^ayuda$|^help$|^menu$|^hola$|^buenas?$|^buenos dias$")
+
+
+def es_ayuda(texto: str) -> bool:
+    return bool(AYUDA.search(normalizar(texto)))
+
+
 def construir_ayuda() -> str:
-    return ("🤖 <b>Qué puedes preguntarme</b>\n"
-            "• <b>/riesgo</b> — qué zonas están más elevadas ahora\n"
-            "• <b>/zona Chile</b> (o el nombre de una zona) — su estado en 3 líneas\n"
-            "• <b>/zonas</b> — lista de zonas que vigilo\n"
-            "• «¿Cuál fue el último terremoto en mi país?» o «Los 3 últimos en Italia» — con mapa\n"
-            "• «¿Hace cuánto no hay un terremoto en Chile?»\n"
-            "• <b>/seguridad</b> — qué hacer antes, durante y después de un sismo\n"
-            "• <b>/pais</b> — elige o cambia «mi país»\n"
-            "• «¿Hubo un sismo fuerte ayer?» — sismos pasados (M4,5+)\n"
-            "• «Mira las 96 h antes de ese sismo» — si se habría activado la alerta\n"
-            "• <b>/olvidar</b> — borro lo que recuerdo de esta conversación")
+    return ("🤖 <b>Puedo ayudarte con esto</b>\n"
+            "🌎 <b>Escribe un país o una ciudad</b> (Madrid, Lima, El Salvador…) y te digo cómo está su zona hoy.\n"
+            "📅 «¿Cuál fue el último terremoto en Chile?» o «los 3 últimos en Italia», con mapa.\n"
+            "⏱️ «¿Hace cuánto no hay un terremoto en México?»\n"
+            "🛟 <b>/seguridad</b> — qué hacer antes, durante y después de un sismo.\n"
+            "📊 <b>/riesgo</b> — cómo está el mundo ahora mismo.\n"
+            "🕰️ «¿Hubo un sismo fuerte ayer?» o «mira las 96 h antes de ese sismo».\n"
+            "📍 <b>/pais</b> — guarda tu país para preguntar «en mi país».\n"
+            "🧹 <b>/olvidar</b> — borro lo que recuerdo de esta conversación.\n\n"
+            "ℹ️ No predigo cuándo ocurrirá un sismo: nadie puede. Te digo si la actividad está dentro de lo normal o no.")
 
 
 def construir_lista_zonas(nombres: list) -> str:
-    return "📍 <b>Zonas que vigilo:</b>\n" + "\n".join(f"• {n}" for n in sorted(nombres))
+    return ("📍 <b>Zonas que vigilo:</b>\n" + "\n".join(f"• {nombre_llano(n)}" for n in sorted(nombres, key=nombre_llano))
+            + "\n\n💬 Escribe un país o una ciudad para ver cómo está su zona.")
 
 
 def construir_ambiguo(candidatas: list):
     texto = "¿A cuál de estas zonas te refieres?"
-    botones = [[{"text": z, "callback_data": f"zona:{z}"[:64]}] for z in candidatas[:6]]
+    botones = [[{"text": nombre_llano(z), "callback_data": f"zona:{z}"[:64]}] for z in candidatas[:6]]
     return texto, botones

@@ -12,9 +12,9 @@ from pathlib import Path
 import requests
 
 try:  # Render importa como paquete (`api.main`); los tests importan los módulos sueltos
-    from .bot_respuestas import normalizar
+    from .bot_respuestas import ficha_llana, nombre_llano, normalizar
 except ImportError:
-    from bot_respuestas import normalizar
+    from bot_respuestas import ficha_llana, nombre_llano, normalizar
 
 RAIZ = Path(__file__).resolve().parent.parent
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
@@ -26,7 +26,7 @@ with open(RAIZ / "config" / "paises.json", encoding="utf-8") as _f:
 PAISES: dict = _CFG["paises"]
 UMBRAL_GLOBAL: float = _CFG["umbral_global"]
 # Alias más largos primero: «estados unidos» debe ganar a «unidos».
-_ALIAS = sorted(((a, k) for k, p in PAISES.items() for a in {normalizar(x) for x in p["alias"] + [p["nombre"]]}),
+_ALIAS = sorted(((a, k) for k, p in PAISES.items() for a in {normalizar(x) for x in p["alias"] + p.get("ciudades", []) + [p["nombre"]]}),
                 key=lambda x: -len(x[0]))
 
 PAISES_POPULARES = ["mundo", "chile", "mexico", "peru", "colombia", "argentina", "ecuador", "espana", "italia",
@@ -113,7 +113,22 @@ def detectar_intencion(texto: str) -> dict | None:
     largo = bool(RE_PLAZO_LARGO.search(t))
     if RE_RIESGO.search(t) and not RE_PASADO.search(t) and ((pais and pais != "mundo") or mi_pais or largo):
         return {**base, "tipo": "riesgo", "largo": largo}
+    if pais and pais != "mundo" and _solo_lugar(t, pais):
+        return {**base, "tipo": "riesgo", "largo": False, "solo_lugar": True}  # «Madrid» a secas = cómo está su zona
     return None
+
+
+_RELLENO = {"y", "en", "de", "la", "el", "los", "las", "hola", "para", "por", "sobre", "mi", "que", "tal", "como", "esta", "estoy", "vivo", "soy"}
+
+
+def _solo_lugar(t: str, clave: str) -> bool:
+    """¿El mensaje es solo un país/ciudad (con relleno tipo «y en», «hola»)?"""
+    p = PAISES[clave]
+    resto = " " + t + " "
+    for alias in sorted({normalizar(x) for x in p["alias"] + p.get("ciudades", []) + [p["nombre"]]}, key=len, reverse=True):
+        resto = resto.replace(f" {alias} ", " ")
+    palabras = [w for w in resto.split() if w not in _RELLENO]
+    return not palabras and len(t.split()) <= 5
 
 
 # ───────────────────────── USGS ─────────────────────────
@@ -318,29 +333,28 @@ def construir_riesgo_pais(clave: str, evals: list, largo: bool):
     """Riesgo de un país = ficha de las zonas vigiladas que lo cubren (el modelo no se entrena por país)."""
     p = PAISES[clave]
     nombre = html.escape(p["nombre"])
-    botones = [[{"text": "Últimos sismos", "callback_data": f"ult:{clave}:3"}, {"text": "🛟 Qué hacer", "callback_data": "seg:todo"}],
-               [{"text": "Top de hoy", "callback_data": "top"}, {"text": "🌎 Otro país", "callback_data": "paismenu"}]]
     zonas = [e for e in evals if e["zona"] in p.get("zonas", [])]
+    otros = [{"text": "📅 Últimos terremotos", "callback_data": f"ult:{clave}:3"},
+             {"text": "🛟 Qué hacer", "callback_data": "seg:todo"}]
+    if not zonas and p.get("zonas"):
+        return ("No tengo ahora mismo los datos de esa zona. Inténtalo de nuevo en unos minutos.",
+                [otros, [{"text": "🌎 Otro país", "callback_data": "paismenu"}]])
     if not zonas:
-        return (f"{etiqueta(clave)}: el modelo de riesgo no tiene una zona que cubra {nombre} (vigilo unas 20 zonas de subducción "
-                "y fallas grandes). No quiero inventarte un número.\n"
-                "Sí puedo mostrarte sus últimos terremotos y qué hacer ante un sismo."), botones
-    cab = (f"{p['bandera']} <b>{nombre}</b> está dentro de la zona vigilada:" if p.get("cobertura") == "total"
-           else f"{p['bandera']} <b>{nombre}</b>: la parte que vigilo es la zona:")
-    cuerpo = "\n\n".join(_ficha_zona(e) for e in zonas)
+        botones = [otros, [{"text": "Cómo está el mundo hoy", "callback_data": "top"},
+                           {"text": "🌎 Otro país", "callback_data": "paismenu"}]]
+        return (f"{etiqueta(clave)}\n"
+                f"Mi modelo de riesgo no tiene una zona que cubra {nombre}, así que prefiero no inventarte un número.\n"
+                "Lo que sí puedo hacer: mostrarte sus últimos terremotos y explicarte qué hacer antes, durante y después de un sismo."), botones
+    cab = (f"{p['bandera']} <b>{nombre}</b> está dentro de esta zona que vigilo:" if p.get("cobertura") == "total"
+           else f"{p['bandera']} <b>{nombre}</b>: la parte que vigilo es esta zona:")
+    cuerpo = "\n\n".join(ficha_llana(e) for e in zonas)
     nota = ""
     if largo:
-        e = max(zonas, key=lambda x: x["base"])
-        anual = 1 - (1 - e["base"]) ** 52
-        nota = ("\n\n🗓️ <b>«El próximo año»:</b> el modelo solo estima los próximos 7 días, no hace pronósticos anuales. "
-                f"Como referencia, con su actividad normal ({_n(e['base'] * 100, 2)} % por semana) {html.escape(e['zona'])} "
-                f"acumularía hasta ~{_n(anual * 100, 0)} % de al menos un M6,5+ en un año (orientativo; los sismos se agrupan, no es una predicción).")
-    return f"{cab}\n\n{cuerpo}{nota}\n\nℹ️ Es el riesgo de la zona, no de una ciudad concreta.", botones
-
-
-def _ficha_zona(e: dict) -> str:
-    return (f"📍 <b>{html.escape(e['zona'])}</b> — {e['estado']}\n"
-            f"⚠️ M6,5+ en 7 días: <b>{_n(e['prob'] * 100, 2)} %</b> (normal {_n(e['base'] * 100, 2)} %) → {_n(e['mult'], 2)}×")
+        nota = ("\n\n🗓️ <b>Sobre «el próximo año»:</b> nadie puede predecir cuándo habrá un sismo, y mi modelo solo mira los "
+                "próximos 7 días. Lo útil es estar preparado: puedo contarte qué hacer antes, durante y después.")
+    botones = [[{"text": "Ver detalle", "callback_data": f"det:{zonas[0]['zona']}"[:64]}, otros[1]],
+               [otros[0], {"text": "🌎 Otro país", "callback_data": "paismenu"}]]
+    return f"{cab}\n\n{cuerpo}{nota}\n\nℹ️ Es el nivel de toda la zona, no de una ciudad concreta.", botones
 
 
 def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra_fn=None, evals_fn=None):
@@ -365,6 +379,8 @@ def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra
         intencion = {"tipo": "hace_cuanto", "n": 1, "terremoto": True, "mag": None, "pais": detectar_pais(arg), "mi_pais": False}
     else:
         intencion = detectar_intencion(texto)
+        if intencion and intencion.get("solo_lugar") and ultima_tipo in ("pais_ultimos", "pais_hace_cuanto"):
+            intencion = None  # «¿y en Perú?» tras una consulta de sismos: repetir esa consulta con el país nuevo
         if not intencion and ultima_tipo.startswith("pais_") and len(texto) < 60 and detectar_pais(texto):
             intencion = {"tipo": ultima_tipo[5:], "n": 3 if ultima_tipo == "pais_ultimos" else 1, "terremoto": True,
                          "mag": None, "pais": detectar_pais(texto), "mi_pais": False}

@@ -49,20 +49,21 @@ class Ranking(unittest.TestCase):
                  ev("Japon NE", 1.6, 0.0286, 0.0179, "🟡 MODERADO (Actividad en observación)", 3, 3),
                  ev("Taiwan", 0.9, 0.0066, 0.0073)]
         texto, botones = br.construir_ranking(evals)
-        self.assertLess(texto.index("Japon NE"), texto.index("Tonga/Kermadec/NZ"))
-        self.assertIn("Ninguna zona está en alerta", texto)
+        self.assertIn("Japón (noreste)", texto)
+        self.assertIn("más activas de lo normal", texto)
         self.assertNotIn("2. <b>", texto)  # solo una zona está realmente elevada: no se rellena con zonas normales
-        self.assertIn("Por su naturaleza, la de mayor probabilidad de base es <b>Tonga/Kermadec/NZ</b>", texto)
+        self.assertNotIn("Tonga", texto)  # la más probable por naturaleza pero hoy normal no se menciona
+        self.assertNotIn("×", texto)  # sin jerga: «veces lo habitual»
         self.assertEqual(botones[0][0]["callback_data"], "det:Japon NE")
 
     def test_todo_normal_se_dice_sin_dramatizar(self):
         texto, _ = br.construir_ranking([ev("Taiwan", 1.0, 0.007, 0.007), ev("Japon NE", 0.98, 0.0178, 0.0179)])
-        self.assertIn("todas las zonas están dentro de lo habitual", texto)
+        self.assertIn("Todo tranquilo", texto)
 
     def test_zona_en_alerta(self):
         texto, _ = br.construir_ranking([ev("Japon NE", 3.1, 0.05, 0.0179, "🔴 ELEVADO (Enjambre sísmico local activo)", 6, 5),
                                          ev("Taiwan", 1.0, 0.007, 0.007)])
-        self.assertIn("1 zona(s) en alerta", texto)
+        self.assertIn("1 zona(s) con actividad inusual", texto)
 
     def test_edad_de_los_datos(self):
         ahora = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
@@ -91,6 +92,10 @@ FILAS = [
      "lat_n96_prof70_150": 0, "actualizado_en": "2026-11-30T20:00:00+00:00"},
     {"zona": "Taiwan", "loc200_n96_con": 0, "loc200_n96_sin45": 0, "loc500_n96_con": 0,
      "lat_n96_prof70_150": 0, "actualizado_en": "2026-11-30T20:00:00+00:00"},
+    {"zona": "Chile Central/Sur", "loc200_n96_con": 0, "loc200_n96_sin45": 0, "loc500_n96_con": 0,
+     "lat_n96_prof70_150": 0, "actualizado_en": "2026-11-30T20:00:00+00:00"},
+    {"zona": "Chile/Peru (Lima-Valpo)", "loc200_n96_con": 0, "loc200_n96_sin45": 0, "loc500_n96_con": 0,
+     "lat_n96_prof70_150": 0, "actualizado_en": "2026-11-30T20:00:00+00:00"},
 ]
 
 
@@ -110,31 +115,39 @@ class Enrutado(unittest.TestCase):
         env, llm = self._preguntar("¿Qué zona tiene mayor riesgo de sismo fuerte?")
         llm.assert_not_called()
         texto, botones = env[0]
-        self.assertLess(texto.index("Japon NE"), texto.index("Tonga"))
+        self.assertIn("Japón (noreste)", texto)
         self.assertTrue(botones)
 
     def test_comando_riesgo_y_ayuda_y_zonas(self):
         env, llm = self._preguntar("/riesgo")
-        self.assertIn("Japon NE", env[0][0])
+        self.assertIn("Japón (noreste)", env[0][0])
         env, _ = self._preguntar("/ayuda")
         self.assertIn("/riesgo", env[0][0])
         env, _ = self._preguntar("/zonas")
-        self.assertIn("Taiwan", env[0][0])
+        self.assertIn("Taiwán", env[0][0])
         llm.assert_not_called()
 
     def test_zona_concreta_da_ficha_corta(self):
         env, llm = self._preguntar("/zona Taiwan")
         llm.assert_not_called()
         texto, botones = env[0]
-        self.assertIn("Taiwan", texto)
-        self.assertLess(len(texto.splitlines()), 8)
+        self.assertIn("Taiwán", texto)
+        self.assertLess(len(texto.splitlines()), 12)
         self.assertEqual(botones[0][0]["callback_data"], "det:Taiwan")
 
-    def test_zona_ambigua_pregunta_cual(self):
+    def test_pais_con_varias_zonas_las_muestra_todas_sin_preguntar(self):
         env, llm = self._preguntar("/zona Chile")
         llm.assert_not_called()
-        self.assertIn("¿A cuál", env[0][0])
-        self.assertEqual(len(env[0][1]), 2)
+        texto = env[0][0]
+        self.assertIn("Perú y Chile (de Lima a Valparaíso)", texto)
+        self.assertIn("Chile centro-sur", texto)
+        self.assertNotIn("¿A cuál", texto)
+
+    def test_hola_y_que_puedo_preguntar_dan_el_menu_sin_llm(self):
+        for t in ("hola", "¿Qué te puedo preguntar?", "ayuda"):
+            env, llm = self._preguntar(t)
+            llm.assert_not_called()
+            self.assertIn("Puedo ayudarte con esto", env[0][0], t)
 
     def test_detalle_usa_el_prompt_largo_solo_con_esa_zona(self):
         _, llm = self._preguntar("Dame el detalle completo de la zona Japon NE")

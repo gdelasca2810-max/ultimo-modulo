@@ -1183,6 +1183,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
         return
 
+    if br.es_ayuda(texto):  # «hola», «¿qué te puedo preguntar?»: el menú, no una respuesta del LLM
+        responder(br.construir_ayuda(), "ayuda")
+        return
+
     # 0) Preguntas por país (últimos terremotos, hace cuánto, qué hacer) y «mi país»: USGS en vivo, sin LLM
     ultima = memoria[-1] if memoria else {}
     clave_pais = bp.detectar_pais(arg) if cmd == "/pais" else None

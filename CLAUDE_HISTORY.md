@@ -112,3 +112,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-01 — Bot: riesgo por país
 - «Riesgo en El Salvador» ya responde: `config/paises.json` enlaza cada país con las zonas del modelo que lo cubren (`zonas`, `cobertura`); sin zona (Italia, Alemania…) lo dice sin inventar un número. «El próximo año» aclara que el modelo mira 7 días y da una referencia anual orientativa.
+
+## 2026-12-01 — Bot en lenguaje cotidiano
+- Tras revisar chats reales (Madrid, El Salvador): ciudades reconocidas (`ciudades` en `config/paises.json`), «Madrid» a secas = cómo está su país/zona, nombres llanos de zonas (`NOMBRES_LLANOS`), fichas sin jerga (sin «×», «≤300 km», cifras anuales), `/riesgo` sin lista de cifras si todo es normal, «hola»/«¿qué te puedo preguntar?» dan el menú sin LLM. Detalle técnico queda tras «Ver detalle».
