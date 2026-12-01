@@ -98,3 +98,7 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-23 — Vercel
 - Se añadió `vercel.json` y `docs/deploy/vercel.md`. Reparto: Vercel = frontend, Render = backend (de momento también sirve el estático).
 - Pendiente: el usuario importa el repo en Vercel y pasa la URL.
+
+## 2026-12-01 — Despliegue y aclaración de CRON_SECRET
+- El usuario desplegó la web con `npx vercel --prod` y la revisó: todo bien. `main` está al día con `origin/main`.
+- `CRON_SECRET` es opcional: sin definir, los endpoints no piden clave. El fallo del cron fue del workflow de GitHub (créditos agotados), no de esto.
