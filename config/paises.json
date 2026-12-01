@@ -1,5 +1,5 @@
 {
- "_nota": "Países que el bot entiende. 'umbral' = magnitud desde la que se llama «terremoto» en ese país (editable). 'caja' = [lat_min, lat_max, lon_min, lon_max], aproximada (puede incluir un trozo de mar o de un país vecino). Los alias van en minúsculas y sin tildes. El resto de países se puede añadir copiando una línea. 'lugar' = textos (regex) que debe contener el nombre del lugar de USGS para aceptar un evento: evita que una caja que se sale a países vecinos o al mar cuente sus sismos.",
+ "_nota": "Países que el bot entiende. 'umbral' = magnitud desde la que se llama «terremoto» en ese país (editable). 'caja' = [lat_min, lat_max, lon_min, lon_max], aproximada (puede incluir un trozo de mar o de un país vecino). Los alias van en minúsculas y sin tildes. El resto de países se puede añadir copiando una línea. 'lugar' = textos (regex) que debe contener el nombre del lugar de USGS para aceptar un evento: evita que una caja que se sale a países vecinos o al mar cuente sus sismos. 'zonas' = zonas vigiladas del modelo que cubren el país (nombres exactos de las zonas) y 'cobertura' = total o parcial; sin 'zonas' el bot dice que no hay zona de riesgo para ese país.",
  "umbral_global": 6.5,
  "paises": {
   "mundo": {
@@ -31,7 +31,12 @@
    "umbral": 6.5,
    "lugar": [
     "Chile"
-   ]
+   ],
+   "zonas": [
+    "Chile/Peru (Lima-Valpo)",
+    "Chile Central/Sur"
+   ],
+   "cobertura": "parcial"
   },
   "peru": {
    "nombre": "Perú",
@@ -48,7 +53,11 @@
    "umbral": 6.5,
    "lugar": [
     "Peru"
-   ]
+   ],
+   "zonas": [
+    "Chile/Peru (Lima-Valpo)"
+   ],
+   "cobertura": "parcial"
   },
   "mexico": {
    "nombre": "México",
@@ -65,7 +74,11 @@
    "umbral": 6.5,
    "lugar": [
     "Mexico"
-   ]
+   ],
+   "zonas": [
+    "Mexico/Centroam"
+   ],
+   "cobertura": "parcial"
   },
   "colombia": {
    "nombre": "Colombia",
@@ -82,7 +95,11 @@
    "umbral": 6.0,
    "lugar": [
     "Colombia"
-   ]
+   ],
+   "zonas": [
+    "Venezuela/Caribe"
+   ],
+   "cobertura": "parcial"
   },
   "ecuador": {
    "nombre": "Ecuador",
@@ -150,7 +167,11 @@
    "umbral": 5.5,
    "lugar": [
     "Venezuela"
-   ]
+   ],
+   "zonas": [
+    "Venezuela/Caribe"
+   ],
+   "cobertura": "parcial"
   },
   "guatemala": {
    "nombre": "Guatemala",
@@ -167,7 +188,11 @@
    "umbral": 6.0,
    "lugar": [
     "Guatemala"
-   ]
+   ],
+   "zonas": [
+    "Mexico/Centroam"
+   ],
+   "cobertura": "total"
   },
   "el_salvador": {
    "nombre": "El Salvador",
@@ -185,7 +210,11 @@
    "umbral": 5.5,
    "lugar": [
     "El Salvador"
-   ]
+   ],
+   "zonas": [
+    "Mexico/Centroam"
+   ],
+   "cobertura": "total"
   },
   "costa_rica": {
    "nombre": "Costa Rica",
@@ -253,7 +282,11 @@
    "umbral": 5.5,
    "lugar": [
     "Honduras"
-   ]
+   ],
+   "zonas": [
+    "Mexico/Centroam"
+   ],
+   "cobertura": "parcial"
   },
   "cuba": {
    "nombre": "Cuba",
@@ -322,7 +355,11 @@
    "umbral": 5.0,
    "lugar": [
     "Puerto Rico"
-   ]
+   ],
+   "zonas": [
+    "Antillas/Caribe"
+   ],
+   "cobertura": "total"
   },
   "california": {
    "nombre": "California",
@@ -340,7 +377,11 @@
    "lugar": [
     "California",
     "(^|[ ,])CA($|[ ,])"
-   ]
+   ],
+   "zonas": [
+    "Costa O EEUU"
+   ],
+   "cobertura": "total"
   },
   "alaska": {
    "nombre": "Alaska",
@@ -357,7 +398,11 @@
    "umbral": 6.5,
    "lugar": [
     "Alaska"
-   ]
+   ],
+   "zonas": [
+    "Alaska/Aleutianas"
+   ],
+   "cobertura": "parcial"
   },
   "estados_unidos": {
    "nombre": "Estados Unidos",
@@ -378,7 +423,11 @@
    "umbral": 5.5,
    "lugar": [
     ", (AL|AZ|AR|CA|CO|CT|DE|FL|GA|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)$"
-   ]
+   ],
+   "zonas": [
+    "Costa O EEUU"
+   ],
+   "cobertura": "parcial"
   },
   "canada": {
    "nombre": "Canadá",
@@ -494,7 +543,11 @@
     "Greece",
     "Crete",
     "Aegean"
-   ]
+   ],
+   "zonas": [
+    "Mediterraneo"
+   ],
+   "cobertura": "total"
   },
   "turquia": {
    "nombre": "Turquía",
@@ -512,7 +565,11 @@
    "umbral": 6.0,
    "lugar": [
     "Turkey"
-   ]
+   ],
+   "zonas": [
+    "Mediterraneo"
+   ],
+   "cobertura": "total"
   },
   "alemania": {
    "nombre": "Alemania",
@@ -671,7 +728,11 @@
    "umbral": 6.0,
    "lugar": [
     "Taiwan"
-   ]
+   ],
+   "zonas": [
+    "Taiwan"
+   ],
+   "cobertura": "total"
   },
   "japon": {
    "nombre": "Japón",
@@ -689,7 +750,12 @@
    "umbral": 6.5,
    "lugar": [
     "Japan"
-   ]
+   ],
+   "zonas": [
+    "Japon NE",
+    "Japon Nankai/Kyushu"
+   ],
+   "cobertura": "parcial"
   },
   "filipinas": {
    "nombre": "Filipinas",
@@ -706,7 +772,12 @@
    "umbral": 6.5,
    "lugar": [
     "Philippines"
-   ]
+   ],
+   "zonas": [
+    "Filipinas Luzon",
+    "Filipinas Mindanao"
+   ],
+   "cobertura": "parcial"
   },
   "indonesia": {
    "nombre": "Indonesia",
@@ -723,7 +794,12 @@
    "umbral": 6.5,
    "lugar": [
     "Indonesia"
-   ]
+   ],
+   "zonas": [
+    "Indonesia Sonda",
+    "Indonesia Banda/Timor"
+   ],
+   "cobertura": "parcial"
   },
   "nueva_zelanda": {
    "nombre": "Nueva Zelanda",
@@ -741,7 +817,11 @@
    "umbral": 6.0,
    "lugar": [
     "New Zealand"
-   ]
+   ],
+   "zonas": [
+    "Tonga/Kermadec/NZ"
+   ],
+   "cobertura": "parcial"
   },
   "australia": {
    "nombre": "Australia",
@@ -775,7 +855,11 @@
    "umbral": 6.5,
    "lugar": [
     "Tonga"
-   ]
+   ],
+   "zonas": [
+    "Tonga/Kermadec/NZ"
+   ],
+   "cobertura": "total"
   }
  }
 }

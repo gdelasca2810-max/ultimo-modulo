@@ -46,7 +46,10 @@ RE_VENTANA = re.compile(r"ultim[oa]s? (mes|ano|semana|dia|hora)")
 RE_VICTIMAS = re.compile(r"fallecid|muert|victim|herid|damnific|danos|destrozos|cuantas personas")
 # Parte «extra» de la pregunta que USGS no contiene (víctimas, daños, tsunami, réplicas…): la responde el LLM con búsqueda web.
 RE_EXTRA = re.compile(r"fallecid|muert|victim|herid|damnific|danos|destrozos|cuantas personas|tsunami|replica|consecuencia|que paso|como fue|causo|evacu|colaps|derrumb")
-RE_MI_PAIS =re.compile(r"\b(mi pais|mi region|mi zona|mi ciudad|donde vivo|donde estoy|por aqui|aqui)\b")
+RE_RIESGO = re.compile(r"riesgo|probabilidad|peligro|amenaza|es seguro")
+RE_PASADO = re.compile(r"\bhubo\b|\bayer\b|\banoche\b|historic|\b(19|20)\d{2}\b|ano pasado|mes pasado|semana pasada|ocurrio|sucedio")
+RE_PLAZO_LARGO = re.compile(r"proximo ano|proximos? \d* ?(mes|meses|ano|anos)|este ano|siguiente ano|largo plazo|a futuro|proximo mes|en un ano|durante el ano")
+RE_MI_PAIS = re.compile(r"\b(mi pais|mi region|mi zona|mi ciudad|donde vivo|donde estoy|por aqui|aqui)\b")
 RE_MAG = re.compile(r"\b([4-9](?:[.,]\d)?)\s*(?:\+|o m[aá]s|grados)|(?:mayor(?:es)?\s+(?:a|de|que)|magnitud|de magnitud)\s*([4-9](?:[.,]\d)?)")
 RE_FASE = {"antes": re.compile(r"\bantes\b|prepar|previo|prevenc|mochila"),
            "durante": re.compile(r"\bdurante\b|mientras|en el momento|cuando tiembla|cuando ocurre"),
@@ -107,6 +110,9 @@ def detectar_intencion(texto: str) -> dict | None:
     if tema and RE_ULTIMOS.search(t) and not RE_VENTANA.search(t) and not re.search(r"\b(19|20)\d{2}\b", t):
         plural = bool(re.search(r"ultimos|ultimas", t)) or bool(re.search(rf"{_NUM}\s+(terremoto|sismo|temblor)s", t))
         return {**base, "tipo": "ultimos", "n": _numero(t, plural)}
+    largo = bool(RE_PLAZO_LARGO.search(t))
+    if RE_RIESGO.search(t) and not RE_PASADO.search(t) and ((pais and pais != "mundo") or mi_pais or largo):
+        return {**base, "tipo": "riesgo", "largo": largo}
     return None
 
 
@@ -308,7 +314,36 @@ def responder_seguridad(fases: list):
     return "\n\n".join(partes) + "\n\n📚 Fuente: base de conocimiento del proyecto.", botones
 
 
-def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra_fn=None):
+def construir_riesgo_pais(clave: str, evals: list, largo: bool):
+    """Riesgo de un país = ficha de las zonas vigiladas que lo cubren (el modelo no se entrena por país)."""
+    p = PAISES[clave]
+    nombre = html.escape(p["nombre"])
+    botones = [[{"text": "Últimos sismos", "callback_data": f"ult:{clave}:3"}, {"text": "🛟 Qué hacer", "callback_data": "seg:todo"}],
+               [{"text": "Top de hoy", "callback_data": "top"}, {"text": "🌎 Otro país", "callback_data": "paismenu"}]]
+    zonas = [e for e in evals if e["zona"] in p.get("zonas", [])]
+    if not zonas:
+        return (f"{etiqueta(clave)}: el modelo de riesgo no tiene una zona que cubra {nombre} (vigilo unas 20 zonas de subducción "
+                "y fallas grandes). No quiero inventarte un número.\n"
+                "Sí puedo mostrarte sus últimos terremotos y qué hacer ante un sismo."), botones
+    cab = (f"{p['bandera']} <b>{nombre}</b> está dentro de la zona vigilada:" if p.get("cobertura") == "total"
+           else f"{p['bandera']} <b>{nombre}</b>: la parte que vigilo es la zona:")
+    cuerpo = "\n\n".join(_ficha_zona(e) for e in zonas)
+    nota = ""
+    if largo:
+        e = max(zonas, key=lambda x: x["base"])
+        anual = 1 - (1 - e["base"]) ** 52
+        nota = ("\n\n🗓️ <b>«El próximo año»:</b> el modelo solo estima los próximos 7 días, no hace pronósticos anuales. "
+                f"Como referencia, con su actividad normal ({_n(e['base'] * 100, 2)} % por semana) {html.escape(e['zona'])} "
+                f"acumularía hasta ~{_n(anual * 100, 0)} % de al menos un M6,5+ en un año (orientativo; los sismos se agrupan, no es una predicción).")
+    return f"{cab}\n\n{cuerpo}{nota}\n\nℹ️ Es el riesgo de la zona, no de una ciudad concreta.", botones
+
+
+def _ficha_zona(e: dict) -> str:
+    return (f"📍 <b>{html.escape(e['zona'])}</b> — {e['estado']}\n"
+            f"⚠️ M6,5+ en 7 días: <b>{_n(e['prob'] * 100, 2)} %</b> (normal {_n(e['base'] * 100, 2)} %) → {_n(e['mult'], 2)}×")
+
+
+def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra_fn=None, evals_fn=None):
     """Devuelve None (no es de este módulo) o dict {texto, botones, tipo, pedir_pais}.
 
     Comandos internos (los usan los botones): /ultimos <pais> [n], /hacecuanto <pais>, /seguridad [fase].
@@ -341,7 +376,11 @@ def resolver(texto: str, pais_guardado: str | None, ultima_tipo: str = "", extra
     if not clave or clave not in PAISES:
         return {"tipo": "pais_pregunta", "pedir_pais": True, "resp": pedir_pais()}
     try:
-        if intencion["tipo"] == "ultimos":
+        if intencion["tipo"] == "riesgo":
+            if clave == "mundo" or not evals_fn:
+                return None  # «riesgo en el mundo» = ranking de zonas (flujo normal)
+            resp = construir_riesgo_pais(clave, evals_fn(), intencion.get("largo", False))
+        elif intencion["tipo"] == "ultimos":
             resp = responder_ultimos(clave, intencion["n"], intencion, extra_fn)
         else:
             resp = responder_hace_cuanto(clave, intencion, extra_fn)

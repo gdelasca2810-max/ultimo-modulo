@@ -1202,9 +1202,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                       [[{"text": "Último terremoto", "callback_data": f"ult:{clave_pais}:1"},
                         {"text": "⏱️ Hace cuánto", "callback_data": f"hc:{clave_pais}"}]])
         return
-    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""), buscar_extra_web)
+    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""), buscar_extra_web,
+                          lambda: evaluar_zonas_db(sb))
     if r_pais:
-        if r_pais["tipo"].startswith("pais_") and not r_pais["pedir_pais"]:
+        if r_pais["tipo"] in ("pais_ultimos", "pais_hace_cuanto"):
             msg_id = enviar_progreso_tg(tg_token, chat_id, "🌐 Consultando USGS...", msg_id=msg_id)
         texto_p, botones_p = r_pais["resp"]
         responder(texto_p, r_pais["tipo"], botones_p)

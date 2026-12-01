@@ -187,6 +187,40 @@ class Respuestas(unittest.TestCase):
             bp.resolver("ultimo terremoto en italia", None, extra_fn=fn)
         fn.assert_not_called()
 
+    def _evals(self):
+        base = dict(prob=0.012, base=0.010, mult=1.2, estado="🟢 NORMAL", loc200=1, sin45=0, loc500=2, prof70=0, actualizado=None)
+        return [{"zona": "Mexico/Centroam", **base}, {"zona": "Taiwan", **base}]
+
+    def test_riesgo_el_salvador_usa_su_zona(self):
+        r = bp.resolver("dime el riesgo en El Salvador", None, evals_fn=self._evals)
+        texto, botones = r["resp"]
+        self.assertEqual(r["tipo"], "pais_riesgo")
+        self.assertIn("El Salvador", texto)
+        self.assertIn("Mexico/Centroam", texto)
+        self.assertNotIn("Taiwan", texto)
+        self.assertIn("dentro de la zona", texto)
+
+    def test_riesgo_proximo_ano_con_mi_pais_guardado(self):
+        texto, _ = bp.resolver("dime el riesgo para el proximo año", "el_salvador", evals_fn=self._evals)["resp"]
+        self.assertIn("solo estima los próximos 7 días", texto)
+        self.assertIn("~", texto)
+
+    def test_riesgo_pais_sin_zona_no_inventa(self):
+        texto, _ = bp.resolver("cual es el riesgo en Italia", None, evals_fn=self._evals)["resp"]
+        self.assertIn("no tiene una zona que cubra Italia", texto)
+        self.assertNotIn("%", texto)
+
+    def test_riesgo_sin_pais_ni_plazo_largo_sigue_el_flujo_normal(self):
+        for t in ("¿qué zona tiene más riesgo?", "riesgo hoy", "¿hubo riesgo en Chile ayer?"):
+            self.assertIsNone(bp.resolver(t, "chile", evals_fn=self._evals), t)
+
+    def test_zonas_de_paises_existen_en_el_modelo(self):
+        import json
+        z = set(json.load(open(ROOT / "config" / "zonas_t3_historicas.json", encoding="utf-8")).keys())
+        for k, p in bp.PAISES.items():
+            for nombre in p.get("zonas", []):
+                self.assertIn(nombre, z, f"{k}: {nombre}")
+
     def test_no_es_de_este_modulo(self):
         self.assertIsNone(bp.resolver("¿Cómo está Chile hoy?", None))
 

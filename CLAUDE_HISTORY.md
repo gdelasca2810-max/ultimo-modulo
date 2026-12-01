@@ -109,3 +109,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-01 — Bot: víctimas y datos extra con búsqueda web
 - Preguntas como «último terremoto en Italia y cuántos fallecidos» ya se responden: USGS da el evento y Gemini con búsqueda de Google (`buscar_extra_web`) completa lo extra con fuentes; si no hay datos fiables, nota PAGER de USGS. Sin clave de Gemini, solo la nota PAGER.
+
+## 2026-12-01 — Bot: riesgo por país
+- «Riesgo en El Salvador» ya responde: `config/paises.json` enlaza cada país con las zonas del modelo que lo cubren (`zonas`, `cobertura`); sin zona (Italia, Alemania…) lo dice sin inventar un número. «El próximo año» aclara que el modelo mira 7 días y da una referencia anual orientativa.
