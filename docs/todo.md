@@ -15,6 +15,11 @@
 - [x] Despliegue de Render verificado y `/vigilar` ejecutado (modelo v7 activo, llena multiplicador y probabilidad a 300 km).
 - [x] Desplegar la web: `npx vercel --prod` ejecutado.
 
+## Web: tablero (2026-12-01)
+- [ ] Desplegar: `npx vercel --prod` (el tablero está en `public/index.html`, probado en local con datos reales y en vista móvil de 390 px).
+- [ ] Probar con sesión iniciada y con alguna región en alerta (hoy todas salen ≈1,0×).
+- [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
+
 ## Bot (2026-11-30)
 - [ ] Ejecutar `db/memoria_chat.sql` en Supabase (sin la tabla el bot funciona, pero sin memoria).
 - [ ] Probar en Telegram: «¿hubo un sismo fuerte ayer?» y «mira las 96 horas un día antes de ese sismo».

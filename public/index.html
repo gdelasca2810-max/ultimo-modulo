@@ -99,6 +99,67 @@ a { color: var(--accent); }
 .zm.act { background: #ffb020; animation: ring 2s ease-out infinite; }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(255,176,32,.65); } 100% { box-shadow: 0 0 0 16px rgba(255,176,32,0); } }
 
+/* ---------- Tablero (vista alternativa del mapa) ---------- */
+[hidden] { display: none !important; }
+.viz-tabs { position: absolute; left: 12px; top: 12px; z-index: 600; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(10,18,36,.9); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(6px); }
+.vt { border: 0; border-radius: 9px; min-height: 36px; padding: 0 12px; font: inherit; font-weight: 600; font-size: .84rem; color: #cdd8ec; background: transparent; cursor: pointer; }
+.vt.on { background: var(--accent); color: #fff; }
+.vt:focus-visible, .bv-btn:focus-visible, .bv-solo:focus-visible, .bv-t:focus-visible, .bp-act:focus-visible { outline: 3px solid #9cc3ff; outline-offset: 2px; }
+.map-card.vista-tablero #map, .map-card.vista-tablero .map-note, .map-card.vista-tablero .map-legend { display: none; }
+#board-view { padding: 62px 16px 16px; color: #eef2f8; display: grid; gap: 12px; }
+.bv-controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
+.bv-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #0a1224; border: 1px solid #25324a; }
+.bv-btn { border: 0; border-radius: 9px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; font-size: .86rem; color: #c3cde0; background: transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.bv-btn i { font-style: normal; font-size: .72rem; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: #22304a; color: #c3cde0; }
+.bv-btn.on { background: var(--accent); color: #fff; }
+.bv-btn.on i { background: rgba(255,255,255,.25); color: #fff; }
+.bv-right { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bv-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.bv-chip { padding: 5px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; border: 1px solid; }
+.c-r { background: #4a1818; color: #ffaaaa; border-color: #b42318; }
+.c-a { background: #43310c; color: #f5c767; border-color: #7a4a00; }
+.c-g { background: #12382a; color: #86e3ac; border-color: #1f7a4d; }
+.c-w { background: #22304a; color: #c3cde0; border-color: #3a4a68; }
+.bv-solo { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 10px; border-radius: 12px; border: 1px solid #3a4a68; background: transparent; color: #eef2f8; font: inherit; font-weight: 600; font-size: .84rem; cursor: pointer; }
+.bv-solo[aria-pressed="true"] { border-color: var(--accent); background: #172c52; }
+.bv-solo .trk { position: relative; width: 34px; height: 20px; border-radius: 99px; background: #3a4a68; display: inline-block; transition: background .2s; }
+.bv-solo[aria-pressed="true"] .trk { background: var(--accent); }
+.bv-solo .knb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
+.bv-solo[aria-pressed="true"] .knb { left: 16px; }
+.bv-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.bv-stage { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid #25324a; background: radial-gradient(900px 420px at 50% 40%, #16345e 0%, #0e2140 55%, #0a1630 100%); transition: height .5s ease; }
+#bv-canvas { position: absolute; left: 0; top: 0; width: 1100px; height: 560px; transform-origin: 0 0; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+.bv-grid { position: absolute; inset: 0; opacity: .5; background-image: linear-gradient(rgba(120,160,220,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,220,.12) 1px, transparent 1px); background-size: 61px 56px; }
+#bv-canvas svg { position: absolute; left: 0; top: 0; }
+.bv-t { position: absolute; margin: 0; padding: 0; font: inherit; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; transition: opacity .4s; box-shadow: 0 6px 14px rgba(0,0,0,.35); }
+.bv-t.r { animation: pulso 2.2s ease-out infinite; }
+.bv-tok { border-radius: 50%; background: #f8fafc; color: #0f172a; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+.bv-nm { font-weight: 600; line-height: 1.1; text-align: center; }
+.bv-flag { position: absolute; border-radius: 50%; background: #fff; color: #b42318; font-weight: 700; text-align: center; }
+@keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(255,107,94,.65); } 100% { box-shadow: 0 0 0 22px rgba(255,107,94,0); } }
+.bv-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; font-size: .8rem; color: #c3cde0; }
+.bv-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.bv-legend i { width: 22px; height: 14px; border-radius: 5px; display: inline-block; }
+.bv-note { margin-top: 8px; font-size: .76rem; line-height: 1.5; color: #9aa8bf; }
+.bv-panel { background: #141c2d; border: 1px solid #25324a; border-radius: 16px; padding: 16px; display: grid; gap: 10px; font-size: .88rem; }
+.bp-k { font-size: .68rem; letter-spacing: .08em; color: #9aa8bf; font-weight: 700; }
+.bp-name { font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+.bp-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.bp-reg { font-size: .74rem; color: #9cc3ff; }
+.bp-big { display: flex; align-items: baseline; gap: 8px; }
+.bp-big b { font-size: 2.6rem; line-height: 1; letter-spacing: -.02em; }
+.bp-big small { color: #9aa8bf; font-size: .86rem; }
+.bp-row { display: flex; justify-content: space-between; gap: 10px; }
+.bp-row span:first-child { color: #9aa8bf; }
+.bp-bar { height: 8px; border-radius: 99px; background: #22304a; overflow: hidden; }
+.bp-bar i { display: block; height: 100%; }
+.bp-sec { border-top: 1px solid #25324a; padding-top: 10px; display: grid; gap: 6px; }
+.bp-motivo { color: #c3cde0; font-size: .82rem; line-height: 1.45; font-style: italic; }
+.bp-act { min-height: 44px; border-radius: 10px; border: 1px solid #3a4a68; background: transparent; color: #eef2f8; font: inherit; font-weight: 600; font-size: .86rem; cursor: pointer; }
+.bp-act.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (max-width: 900px) { .bv-main { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .bv-seg { width: 100%; } .bv-btn { flex: 1; justify-content: center; min-height: 44px; padding: 0 2px; font-size: .8rem; } .bv-btn i { display: none; } .vt { min-height: 44px; } .bv-solo { min-height: 44px; } }
+
 /* ---------- KPIs y secciones ---------- */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 8px; }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); transition: transform .2s ease; }
@@ -308,9 +369,42 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26p
 </section>
 
 <main class="wrap">
-  <div class="map-card">
+  <div class="map-card" id="map-card">
+    <div class="viz-tabs" role="group" aria-label="Elegir vista">
+      <button type="button" class="vt on" id="vt-mapa" aria-pressed="true" onclick="mostrarVista('mapa')">🗺 Mapa real</button>
+      <button type="button" class="vt" id="vt-tablero" aria-pressed="false" onclick="mostrarVista('tablero')">🎲 Tablero</button>
+    </div>
     <div id="map" aria-label="Mapa mundial de temblores recientes y regiones vigiladas"></div>
     <span class="map-note" id="map-note">Cargando temblores…</span>
+    <div id="board-view" hidden>
+      <div class="bv-controls">
+        <div class="bv-seg" id="bv-conts" role="group" aria-label="Elegir continente"></div>
+        <div class="bv-right">
+          <div class="bv-chips" id="bv-chips"></div>
+          <button type="button" class="bv-solo" id="bv-solo" aria-pressed="false"><span class="trk"><span class="knb"></span></span> Solo elevadas</button>
+        </div>
+      </div>
+      <div class="bv-main">
+        <div class="bv-wrap">
+          <div class="bv-stage" id="bv-stage">
+            <div id="bv-canvas">
+              <div class="bv-grid"></div>
+              <svg width="1100" height="560" viewBox="0 0 1100 560" aria-hidden="true"><path d="M371,538 360,541 360,546 349,552 361,563 364,574 334,585 314,585 325,590 312,594 372,609 463,599 459,595 441,595 442,590 496,579 503,572 529,563 549,566 574,560 583,563 591,560 633,562 653,554 668,559 717,544 738,552 760,552 763,557 757,561 761,563 758,567 763,568 776,560 819,546 843,550 855,550 864,543 874,549 897,545 916,550 962,546 963,542 970,549 995,548 1005,554 1073,566 1050,583 1053,591 1060,593 1044,594 1038,601 1068,612 1100,615 1100,635 0,635 3,613 113,616 81,611 83,605 71,601 103,599 75,594 66,586 88,588 104,584 107,579 202,574 207,578 242,580 233,570 321,574 344,569 341,559 343,550 357,540 373,535ZM703,349 695,387 689,394 682,384 684,364 700,344ZM989,350 994,355 997,369 1018,396 1017,417 1008,438 997,444 993,440 989,444 980,441 972,427 968,430 971,421 966,429 960,420 951,416 911,430 901,426 903,417 896,396 899,397 899,380 919,372 934,352 946,355 954,340 967,343 964,355 978,365 984,340ZM960,303 964,311 973,305 992,313 1010,338 1002,336 992,327 986,333 970,330 974,326 971,319 956,314 953,309 959,307 949,302ZM873,321 863,314 841,278 848,279 867,298 874,310ZM910,292 914,295 910,296 905,314 887,310 883,294 895,287 907,273 914,278 908,287ZM981,160 979,167 965,174 963,170 950,172 953,175 948,181 945,174 976,156 979,145 984,149ZM541,80 538,84 544,83 540,90 555,102 554,107 534,112 540,107 534,105 536,99 541,97 531,87 535,80ZM15,50 31,52 23,54 22,59 4,52 0,56 0,41ZM273,39 273,43 277,40 283,48 289,38 298,39 302,46 288,50 265,67 261,79 268,86 299,93 306,107 310,102 306,95 316,88 310,79 314,75 311,66 324,66 337,71 338,79 343,81 353,73 361,88 375,95 380,104 367,111 347,111 333,124 351,115 353,126 362,127 365,123 367,127 350,136 348,133 353,130 345,130 334,138 336,143 319,151 318,160 317,153 319,166 301,181 304,205 293,186 263,188 255,193 251,215 256,227 261,231 269,229 274,220 284,218 278,239 295,242 294,257 301,266 307,263 315,266 331,252 331,265 336,253 342,259 361,259 359,262 375,276 393,283 396,299 413,304 414,309 428,309 441,318 444,326 432,347 425,381 404,392 401,406 386,427 371,425 376,436 369,443 360,444 358,452 351,452 356,458 344,469 348,478 339,488 342,494 333,500 321,494 319,480 324,474 319,473 328,457 323,460 332,420 336,372 332,363 318,353 302,322 306,309 303,303 314,284 311,268 307,265 303,272 288,262 283,249 234,230 202,181 199,180 200,186 216,211 207,206 198,195 201,192 192,175 181,169 170,148 169,119 175,123 175,116 161,109 140,82 100,71 86,78 90,70 66,90 46,96 68,84 70,79 55,80 55,76 42,69 47,63 59,61 59,57 46,58 36,53 56,52 40,43 72,32 133,41 158,36 217,47 219,42 226,42 240,46 252,43 256,47 262,41 255,37 259,30ZM201,26 214,26 219,31 219,26 225,26 241,39 237,42 195,40 191,37 207,36 185,32ZM286,26 298,23 303,30 312,27 329,32 342,37 345,40 340,42 361,49 355,56 342,51 352,62 340,61 348,67 321,57 313,59 312,55 324,54 327,46 309,37 279,36 274,29 280,24 288,23ZM726,35 708,32 720,18 760,13 729,21 719,28ZM877,11 899,16 884,22 938,24 951,34 954,30 977,32 975,28 979,27 1036,34 1042,39 1096,40 1100,41 1100,56 1092,57 1098,65 1070,75 1050,75 1045,81 1049,84 1045,94 1029,108 1026,87 1053,65 1039,73 1037,68 1029,69 1021,76 1024,78 984,78 963,94 977,96 982,104 972,126 940,150 944,168 936,170 938,161 931,156 933,151 920,153 922,146 911,152 913,159 924,159 914,168 922,180 922,193 904,214 889,219 887,223 882,218 874,225 884,249 884,255 871,267 871,262 856,249 853,264 865,278 868,294 860,288 850,270 847,235 838,239 838,231 829,214 816,218 795,239 794,260 787,269 775,239 772,219 765,221 753,204 725,203 723,197 717,200 707,195 703,186 697,187 708,209 715,209 722,200 724,208 733,215 719,234 683,251 680,236 656,194 657,189 654,195 649,187 665,229 682,252 681,255 686,260 706,254 706,259 696,283 670,316 675,354 656,373 659,387 650,395 648,406 634,423 608,427 586,366 592,339 586,317 577,303 579,285 576,281 568,283 563,275 544,281 522,281 499,253 498,217 532,165 543,167 579,159 584,161 582,173 608,186 616,176 638,183 653,183 660,162 634,162 630,151 652,142 667,146 677,142 662,130 670,122 657,126 661,130 654,133 649,129 652,127 644,125 635,140 638,145 619,148 623,158 619,163 610,143 590,128 588,134 606,149 602,148 599,157 597,149 577,133 559,138 543,162 534,164 523,161 521,138 546,134 546,127 536,117 545,117 544,113 554,112 564,100 575,99 576,85 582,83 579,92 583,97 610,95 615,93 616,84 624,86 621,78 639,75 615,72 616,63 628,56 618,53 605,64 602,70 607,74 599,89 590,92 582,77 576,81 567,80 565,67 595,46 625,33 636,33 646,36 642,37 645,39 673,45 676,49 672,51 651,50 663,60 664,55 671,58 679,50 684,52 683,43 691,44 692,50 714,42 733,44 735,38 759,44 754,33 761,27 772,27 770,32 775,43 768,51 771,52 779,46 773,32 778,27 783,33 782,30 787,29 799,31 796,24 815,23 813,21 816,18 869,9Z" fill="#1c2c49" stroke="#314a74" stroke-width="1"/></svg>
+              <svg id="bv-lines" width="1100" height="560" viewBox="0 0 1100 560" aria-hidden="true"></svg>
+              <div id="bv-terr"></div>
+            </div>
+          </div>
+          <div class="bv-legend">
+            <span><i style="background:#1f7a4d;border:2px solid rgba(255,255,255,.6)"></i>Normal</span>
+            <span><i style="background:#f0b440;border:2px solid #7a4a00"></i>En observación o alza</span>
+            <span><i style="background:#b42318;border:2px solid #ffd1cc"></i>Por encima de lo normal, con enjambre local</span>
+            <span style="color:#9aa8bf">Toca una región para ver su detalle</span>
+          </div>
+          <p class="bv-note">Formas y conexiones ilustrativas: cada región es un rectángulo aproximado de lo que mide el modelo (límites sin validar por un sismólogo). El número de cada ficha es «veces lo normal» de esa región. El mapa real con los sismos de la semana está en la pestaña «Mapa real».</p>
+        </div>
+        <aside class="bv-panel" id="bv-panel" aria-live="polite"></aside>
+      </div>
+    </div>
     <div class="map-legend">
       <div class="lg"><i style="background:#5aa2ff"></i> Temblor fuerte (M4.5+) de los últimos 7 días · más grande = más fuerte</div>
       <div class="lg"><i style="background:#2fd07b;border:2px solid #fff"></i> ✓ Región vigilada: normal</div>
@@ -559,10 +653,208 @@ function pintarZonasEnMapa() {
 }
 
 function irAZona(nombre) {
+  if (vista === 'tablero') { seleccionarEnTablero(nombre); return; }
   const z = zonasCache.find(x => x.zona === nombre);
   if (!z || !map || z.lat_centro == null) return;
   map.flyTo([z.lat_centro, z.lon_centro], 4, { duration: .9 });
   document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/* ---------- Tablero (vista alternativa del mapa) ---------- */
+const TAB_TERR = { /* región (como en Supabase) -> [cx, cy, ancho, alto, etiqueta, continente] en un tablero de 1100×560 (ilustrativo) */
+  'Alaska/Aleutianas': [64, 92, 112, 50, 'Alaska', 'america'],
+  'Costa O EEUU': [182, 148, 60, 78, 'Costa O. EEUU', 'america'],
+  'Mexico/Centroam': [256, 238, 84, 50, 'México', 'america'],
+  'Antillas/Caribe': [372, 230, 70, 46, 'Antillas', 'america'],
+  'Venezuela/Caribe': [338, 284, 66, 44, 'Venezuela', 'america'],
+  'Chile/Peru (Lima-Valpo)': [325, 378, 56, 100, 'Chile/Perú', 'america'],
+  'Chile Central/Sur': [330, 470, 56, 64, 'Chile Sur', 'america'],
+  'Sandwich del Sur': [471, 532, 86, 40, 'Sandwich', 'america'],
+  'Mediterraneo': [648, 160, 110, 50, 'Mediterráneo', 'asia'],
+  'Kamchatka/Kuriles': [1022, 108, 80, 62, 'Kamchatka', 'asia'],
+  'Japon NE': [984, 164, 56, 48, 'Japón NE', 'asia'],
+  'Japon Nankai/Kyushu': [940, 212, 56, 44, 'Nankai', 'asia'],
+  'Taiwan': [884, 246, 52, 44, 'Taiwán', 'asia'],
+  'Filipinas Luzon': [908, 290, 56, 44, 'Luzón', 'asia'],
+  'Filipinas Mindanao': [946, 338, 60, 44, 'Mindanao', 'asia'],
+  'Indonesia Sonda': [866, 372, 90, 44, 'Sonda', 'oceania'],
+  'Indonesia Banda/Timor': [946, 392, 66, 44, 'Banda', 'oceania'],
+  'PNG/Nueva Bretana': [1022, 356, 74, 44, 'PNG', 'oceania'],
+  'Salomon/Vanuatu': [1050, 420, 76, 58, 'Salomón', 'oceania'],
+  'Tonga/Kermadec/NZ': [1050, 490, 80, 56, 'Tonga / NZ', 'oceania'],
+};
+const TAB_LINEAS = [ /* conexiones ilustrativas entre regiones vecinas */
+  ['Alaska/Aleutianas', 'Costa O EEUU'], ['Costa O EEUU', 'Mexico/Centroam'], ['Mexico/Centroam', 'Antillas/Caribe'],
+  ['Mexico/Centroam', 'Venezuela/Caribe'], ['Antillas/Caribe', 'Venezuela/Caribe'], ['Venezuela/Caribe', 'Chile/Peru (Lima-Valpo)'],
+  ['Chile/Peru (Lima-Valpo)', 'Chile Central/Sur'], ['Chile Central/Sur', 'Sandwich del Sur'],
+  ['Kamchatka/Kuriles', 'Japon NE'], ['Japon NE', 'Japon Nankai/Kyushu'], ['Japon Nankai/Kyushu', 'Taiwan'], ['Taiwan', 'Filipinas Luzon'],
+  ['Filipinas Luzon', 'Filipinas Mindanao'], ['Filipinas Mindanao', 'Indonesia Banda/Timor'], ['Indonesia Banda/Timor', 'Indonesia Sonda'],
+  ['Indonesia Banda/Timor', 'PNG/Nueva Bretana'], ['PNG/Nueva Bretana', 'Salomon/Vanuatu'], ['Salomon/Vanuatu', 'Tonga/Kermadec/NZ'],
+];
+const TAB_CONTS = [['mundo', 'Mundo'], ['america', 'América'], ['asia', 'Asia'], ['oceania', 'Oceanía']];
+const TAB_ESTADO = { ok: 'g', mid: 'a', warn: 'r', hot: 'r', wait: 'w' };
+const TAB_PAL = {
+  g: { bg: '#1f7a4d', ink: '#ffffff', bd: 'rgba(255,255,255,.6)', tk: '#2b9a63', txt: '#86e3ac', bar: '#2b9a63' },
+  a: { bg: '#f0b440', ink: '#1a1203', bd: '#7a4a00', tk: '#7a4a00', txt: '#f5c767', bar: '#f0b440' },
+  r: { bg: '#b42318', ink: '#ffffff', bd: '#ffd1cc', tk: '#b42318', txt: '#ffaaaa', bar: '#ff6b5e' },
+  w: { bg: '#3a4a68', ink: '#ffffff', bd: 'rgba(255,255,255,.4)', tk: '#6f83a6', txt: '#c3cde0', bar: '#6f83a6' },
+};
+const TAB_RAD = ['18px 26px 14px 24px', '24px 14px 26px 16px', '16px 22px 22px 14px', '22px 16px 18px 26px'];
+let vista = 'mapa', tabCont = 'mundo', tabSel = null, tabSolo = false, tabAncho = 0;
+
+function mostrarVista(v) {
+  vista = v;
+  document.getElementById('map-card').classList.toggle('vista-tablero', v === 'tablero');
+  document.getElementById('board-view').hidden = v !== 'tablero';
+  ['mapa', 'tablero'].forEach(k => {
+    const b = document.getElementById('vt-' + k);
+    b.classList.toggle('on', k === v);
+    b.setAttribute('aria-pressed', String(k === v));
+  });
+  if (v === 'mapa' && map) setTimeout(() => map.invalidateSize(), 60);
+  if (v === 'tablero') renderTablero();
+  try { localStorage.setItem('vista', v); } catch (e) {}
+}
+
+function tabZonas() { return zonasCache.filter(z => TAB_TERR[z.zona]); }
+
+/* Región destacada por defecto: más veces lo normal; con empate, más sismos a ≤ 300 km; luego mayor probabilidad */
+function tabMejor(zs, cont) {
+  const c = zs.filter(z => cont === 'mundo' || TAB_TERR[z.zona][5] === cont);
+  c.sort((a, b) => ((multDe(b) ?? -1) - (multDe(a) ?? -1)) || (Number(b.loc200_n96_con || 0) - Number(a.loc200_n96_con || 0)) || ((probDe(b) ?? 0) - (probDe(a) ?? 0)));
+  return c[0] ? c[0].zona : null;
+}
+
+function renderTablero() {
+  if (vista !== 'tablero') return;
+  const stage = document.getElementById('bv-stage');
+  const zs = tabZonas();
+  if (!zs.some(z => z.zona === tabSel) || (tabCont !== 'mundo' && TAB_TERR[tabSel][5] !== tabCont)) tabSel = tabMejor(zs, tabCont);
+
+  /* continentes + resumen */
+  document.getElementById('bv-conts').innerHTML = TAB_CONTS.map(([id, nom]) => {
+    const n = id === 'mundo' ? zs.length : zs.filter(z => TAB_TERR[z.zona][5] === id).length;
+    return `<button type="button" class="bv-btn ${tabCont === id ? 'on' : ''}" data-cont="${id}" aria-pressed="${tabCont === id}">${nom} <i>${n}</i></button>`;
+  }).join('');
+  const cuenta = { r: 0, a: 0, g: 0, w: 0 };
+  zs.forEach(z => { cuenta[TAB_ESTADO[nivelRiesgo(z).lvl] || 'w']++; });
+  const fechas = zonasCache.map(z => z.actualizado_en).filter(Boolean).map(f => new Date(f).getTime());
+  document.getElementById('bv-chips').innerHTML =
+    `<span class="bv-chip c-r">${cuenta.r} en alerta</span><span class="bv-chip c-a">${cuenta.a} en observación</span><span class="bv-chip c-g">${cuenta.g} normales</span>` +
+    (cuenta.w ? `<span class="bv-chip c-w">${cuenta.w} calculando</span>` : '') +
+    (fechas.length ? `<span class="bv-chip c-w">Datos ${haceTiempo(Math.max(...fechas))}</span>` : '');
+  document.getElementById('bv-solo').setAttribute('aria-pressed', String(tabSolo));
+
+  /* vista: acerca el tablero al continente elegido */
+  const W = stage.clientWidth || 800;
+  tabAncho = W;
+  let s, tx = 0, ty = 0, H;
+  if (tabCont === 'mundo') {
+    s = W / 1100; H = Math.round(560 * s);
+  } else {
+    const R = Object.values(TAB_TERR).filter(v => v[5] === tabCont);
+    const x0 = Math.min(...R.map(v => v[0] - v[2] / 2)), x1 = Math.max(...R.map(v => v[0] + v[2] / 2));
+    const y0 = Math.min(...R.map(v => v[1] - v[3] / 2)), y1 = Math.max(...R.map(v => v[1] + v[3] / 2));
+    H = Math.round(Math.min(Math.max(W * 0.6, 320), 520));
+    s = Math.min((W - 28) / (x1 - x0), (H - 28) / (y1 - y0), 2.2);
+    tx = (W - (x1 - x0) * s) / 2 - x0 * s; ty = (H - (y1 - y0) * s) / 2 - y0 * s;
+  }
+  stage.style.height = H + 'px';
+  document.getElementById('bv-canvas').style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+
+  /* conexiones (una vez por render, baratas) */
+  document.getElementById('bv-lines').innerHTML = '<g stroke="#9db4d8" stroke-opacity=".55" stroke-width="1.8" stroke-dasharray="5 5" fill="none">' +
+    TAB_LINEAS.filter(([a, b]) => TAB_TERR[a] && TAB_TERR[b]).map(([a, b]) => `<line x1="${TAB_TERR[a][0]}" y1="${TAB_TERR[a][1]}" x2="${TAB_TERR[b][0]}" y2="${TAB_TERR[b][1]}"/>`).join('') + '</g>';
+
+  /* territorios */
+  const tk = Math.round(Math.min(Math.max(26 / s, 16), 56));
+  const verNum = s >= 0.45, verNom = s >= 0.95;
+  document.getElementById('bv-terr').innerHTML = zs.map((z, i) => {
+    const [cx, cy, w, h, nom, cont] = TAB_TERR[z.zona];
+    const n = nivelRiesgo(z), k = TAB_ESTADO[n.lvl] || 'w', p = TAB_PAL[k], m = multDe(z);
+    const dim = (tabSolo && k !== 'r' && k !== 'a') || (tabCont !== 'mundo' && cont !== tabCont);
+    const sel = z.zona === tabSel;
+    const box = `left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;border-radius:${TAB_RAD[i % 4]};background:${p.bg};color:${p.ink};border:${k === 'r' ? 3 : 2}px solid ${p.bd};opacity:${dim ? 0.18 : 1};${tabCont !== 'mundo' && cont !== tabCont ? 'pointer-events:none;' : ''}` +
+      (sel ? `outline:${Math.max(2, Math.round(3 / s))}px solid #fff;outline-offset:${Math.round(4 / s)}px;` : '');
+    const tok = verNum ? `<span class="bv-tok" style="width:${tk}px;height:${tk}px;font-size:${Math.round(tk * 0.42)}px;border:${Math.max(2, Math.round(2 / s))}px solid ${p.tk}">${m != null ? fmt(m) : '–'}</span>` : '';
+    const nm = verNom ? `<span class="bv-nm" style="font-size:${Math.max(10.5, Math.round(11 / s))}px;max-width:${w - 6}px">${esc(nom)}</span>` : '';
+    const f = Math.round(24 / s);
+    const flag = k === 'r' ? `<span class="bv-flag" style="top:-${Math.round(12 / s)}px;right:-${Math.round(12 / s)}px;width:${f}px;height:${f}px;border:${Math.max(2, Math.round(3 / s))}px solid #b42318;font-size:${Math.round(14 / s)}px;line-height:${Math.max(8, f - 2 * Math.max(2, Math.round(3 / s)))}px">!</span>` : '';
+    return `<button type="button" class="bv-t ${k}" data-zona="${esc(z.zona)}" title="${esc(z.zona)}" aria-pressed="${sel}" aria-label="${esc(z.zona)}: ${m != null ? fmt(m) + ' veces lo normal' : 'calculando'}, ${esc(n.etiqueta)}" style="${box}">${flag}${tok}${nm}</button>`;
+  }).join('');
+  renderPanelTablero();
+}
+
+function renderPanelTablero() {
+  const el = document.getElementById('bv-panel');
+  const z = zonasCache.find(x => x.zona === tabSel);
+  if (!z) { el.innerHTML = '<div class="bp-k">REGIÓN SELECCIONADA</div><p>Cargando regiones…</p>'; return; }
+  const n = nivelRiesgo(z), k = TAB_ESTADO[n.lvl] || 'w', p = TAB_PAL[k], m = multDe(z), pr = probDe(z);
+  const base = Number(z.tasa_historica_m65_7d || 0);
+  const mx = Math.max(pr ?? 0, base, 0.0001);
+  const c200 = Number(z.loc200_n96_con || 0), sin = Number(z.loc200_n96_sin45 || 0), c500 = Number(z.loc500_n96_con || 0), prof = Number(z.lat_n96_prof70_150 || 0);
+  const reg = regimenZona(z);
+  el.innerHTML = `
+    <div class="bp-k">REGIÓN SELECCIONADA</div>
+    <div class="bp-name">${esc(z.zona)}</div>
+    <div class="bp-badges"><span class="pill ${n.cls}">${esc(n.etiqueta)}</span><span class="bp-reg" title="${esc(reg.desc)}">${esc(reg.tag)}</span></div>
+    <div class="bp-big"><b style="color:${p.txt}">${m != null ? fmt(m) + '×' : '—'}</b><small>${m != null ? esc(n.veces) : 'se calcula en la próxima revisión'}</small></div>
+    <div style="display:grid;gap:7px">
+      <div class="bp-row"><span>Lo normal aquí</span><b>${fmt(base * 100, 2)} %</b></div>
+      <div class="bp-bar"><i style="width:${base / mx * 100}%;background:#6f83a6"></i></div>
+      ${pr != null ? `<div class="bp-row"><span>Esta semana (M6,5+)</span><b style="color:${p.txt}">${fmt(pr * 100, 2)} %</b></div>
+      <div class="bp-bar"><i style="width:${pr / mx * 100}%;background:${p.bar}"></i></div>` : ''}
+    </div>
+    <div class="bp-sec">
+      <b>Últimas 96 horas</b>
+      <div class="bp-row"><span>A menos de 300 km</span><b>${c200} <small style="font-weight:500;color:#9aa8bf">(${sin} sin réplicas)</small></b></div>
+      <div class="bp-row"><span>A menos de 500 km</span><b>${c500}</b></div>
+      <div class="bp-row"><span>Prof. intermedia (70–150 km)</span><b>${prof}</b></div>
+      ${m != null && n.motivo ? `<p class="bp-motivo">${esc(n.motivo)}</p>` : ''}
+    </div>
+    <button type="button" class="bp-act main" data-act="mapa" data-zona="${esc(z.zona)}">Ver en el mapa real</button>
+    <button type="button" class="bp-act" data-act="tabla" data-zona="${esc(z.zona)}">Ver en la tabla</button>
+    <button type="button" class="bp-act" data-act="alerta" data-zona="${esc(z.zona)}">🔔 Crear una alerta para esta región</button>`;
+}
+
+function seleccionarEnTablero(nombre) {
+  const t = TAB_TERR[nombre];
+  if (!t) return;
+  tabSel = nombre;
+  if (tabCont !== 'mundo' && tabCont !== t[5]) tabCont = t[5];
+  renderTablero();
+  document.getElementById('board-view').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function iniciarTablero() {
+  document.getElementById('bv-terr').addEventListener('click', e => {
+    const b = e.target.closest('[data-zona]');
+    if (!b) return;
+    tabSel = b.dataset.zona;
+    renderTablero();
+    if (window.innerWidth <= 900) document.getElementById('bv-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); /* en móvil el detalle queda debajo */
+  });
+  document.getElementById('bv-conts').addEventListener('click', e => { const b = e.target.closest('[data-cont]'); if (b) { tabCont = b.dataset.cont; renderTablero(); } });
+  document.getElementById('bv-solo').addEventListener('click', () => { tabSolo = !tabSolo; renderTablero(); });
+  document.getElementById('bv-panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const nombre = b.dataset.zona;
+    if (b.dataset.act === 'mapa') { mostrarVista('mapa'); irAZona(nombre); }
+    else if (b.dataset.act === 'tabla') {
+      document.getElementById('buscador-zona').value = nombre;
+      filtrarTabla();
+      document.getElementById('zonas').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (b.dataset.act === 'alerta') {
+      const sel = document.getElementById('select-zona');
+      if (sel) sel.value = nombre;
+      irAAlertas({ preventDefault() {} });
+    }
+  });
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    const w = document.getElementById('bv-stage').clientWidth;
+    if (vista === 'tablero' && w && Math.abs(w - tabAncho) > 1) renderTablero();
+  }).observe(document.getElementById('bv-stage'));
 }
 
 /* ---------- Top 3 ---------- */
@@ -700,6 +992,7 @@ async function cargarZonas() {
   pintarZonasEnMapa();
   renderizarTop3();
   filtrarTabla();
+  renderTablero();
 }
 
 /* ---------- Usuario ---------- */
@@ -842,6 +1135,8 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 document.getElementById('zonas-body').addEventListener('click', e => { const tr = e.target.closest('tr[data-zona]'); if (tr) irAZona(tr.dataset.zona); });
 document.getElementById('top3-grid').addEventListener('click', e => { const c = e.target.closest('[data-zona]'); if (c) irAZona(c.dataset.zona); });
 iniciarMapa();
+iniciarTablero();
+try { if (localStorage.getItem('vista') === 'tablero') mostrarVista('tablero'); } catch (e) {}
 cargarZonas();
 actualizarUIUsuario();
 fetch(API + '/bot-info').then(r => r.json()).then(j => { if (j.username) document.getElementById('cta-bot').href = 'https://t.me/' + j.username; }).catch(() => {});

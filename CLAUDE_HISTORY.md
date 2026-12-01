@@ -9,6 +9,9 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 
+## 2026-12-01 — Web: pestaña «Tablero»
+- Mockup interactivo (artefacto) aprobado por el usuario y llevado a `public/index.html`: vista alternativa al mapa con territorios coloreados por estado (misma lógica `nivelRiesgo`), ficha «veces lo normal», zoom por continente, «solo elevadas», panel de detalle con accesos al mapa real, la tabla y la creación de alertas. Probado en navegador con datos reales y en 390 px. Pendiente: `npx vercel --prod` por el usuario.
+
 ## 2026-11-30 — Exploración de indicadores
 - Probadas 9 ideas con controles (Kamchatka caso a caso, fases lunares y antípoda, tasa 4d/30d, silencio, placas vecinas PB2002, astronomía, sismos pequeños hasta M1,0 en 3 zonas, modelo combinado y mezcla por zona). Ninguna mejora al modelo; la única pista (silencio en Tonga y Chile/Perú) no se replicó con datos 1990–2014. Documentado en `docs/exploracion_patrones_2026-11-30.md`; scripts en `scripts/exploracion/`.
 
