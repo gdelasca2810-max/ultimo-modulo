@@ -340,15 +340,15 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26p
           <h2>Crea tu cuenta gratis</h2>
           <p class="hint">Para recibir avisos en tu Telegram cuando una región se active.</p>
           <ul class="perks"><li>✓ Avisos claros en tu celular</li><li>✓ Tú eliges las regiones y qué tan sensible</li><li>✓ Pregunta al bot por cualquier sismo</li></ul>
-          <div class="stack" style="margin-top:10px;">
-            <div class="field"><label for="email">Correo electrónico</label><input type="email" id="email" placeholder="tu@email.com" autocomplete="email"></div>
-            <div class="field"><label for="password">Contraseña (mín. 6 caracteres)</label><input type="password" id="password" placeholder="••••••" autocomplete="current-password"></div>
+          <form class="stack" style="margin-top:10px;" onsubmit="event.preventDefault(); iniciarSesion();">
+            <div class="field"><label for="email">Correo electrónico</label><input type="email" id="email" placeholder="tu@email.com" autocomplete="email" required></div>
+            <div class="field"><label for="password">Contraseña (mín. 6 caracteres)</label><input type="password" id="password" placeholder="••••••" autocomplete="current-password" required></div>
             <div style="display:flex; gap:8px;">
-              <button class="btn" style="flex:1; justify-content:center;" onclick="iniciarSesion()">Entrar</button>
-              <button class="btn secondary" style="flex:1; justify-content:center;" onclick="registrarse()">Crear cuenta</button>
+              <button type="submit" class="btn" style="flex:1; justify-content:center;">Entrar</button>
+              <button type="button" class="btn secondary" style="flex:1; justify-content:center;" onclick="registrarse()">Crear cuenta</button>
             </div>
             <p id="auth-msg" class="msg"></p>
-          </div>
+          </form>
         </div>
 
         <div id="user-panel" style="display:none;">
