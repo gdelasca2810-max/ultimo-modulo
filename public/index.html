@@ -373,6 +373,14 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26p
 footer a { color: inherit; text-decoration: underline; }
 .consent { display: flex; gap: 8px; align-items: flex-start; font-size: .8rem; line-height: 1.4; opacity: .9; }
 .consent input { margin-top: 3px; flex: none; }
+.aviso-fondo { position: fixed; inset: 0; z-index: 9999; background: rgba(8,12,22,.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.aviso-fondo[hidden] { display: none; }
+.aviso-caja { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); max-width: 460px; width: 100%; padding: 22px 22px 18px; }
+.aviso-caja h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.aviso-caja p { margin: 0 0 12px; font-size: .92rem; line-height: 1.5; color: var(--muted); }
+.aviso-caja a { color: var(--accent); }
+.aviso-caja .consent { color: var(--text); opacity: 1; margin: 12px 0 16px; }
+.aviso-botones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .consent a { color: inherit; text-decoration: underline; }
 
 /* ---------- Animaciones de entrada ---------- */
@@ -686,6 +694,19 @@ footer a { color: inherit; text-decoration: underline; }
 </main>
 
 <footer>Datos: USGS · Modelo propio de IA · Es una estimación estadística, no un pronóstico. Ante un sismo real, sigue las indicaciones de protección civil.<br>Mapa base © Esri, HERE, Garmin, OpenStreetMap contributors<br><a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a><span id="fila-cuenta" hidden> · <a href="#" onclick="eliminarCuenta(event)">Eliminar mi cuenta</a></span></footer>
+
+<div class="aviso-fondo" id="aviso-fondo" role="dialog" aria-modal="true" aria-labelledby="aviso-titulo" hidden>
+  <div class="aviso-caja">
+    <h2 id="aviso-titulo">Antes de continuar</h2>
+    <p>Hemos publicado nuestro aviso de privacidad y los términos de uso. Para seguir usando tu cuenta necesitamos que los leas y los aceptes una vez.</p>
+    <label class="consent"><input type="checkbox" id="aviso-acepto" onchange="document.getElementById('aviso-ok').disabled = !this.checked"> <span>He leído el <a href="/privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y los <a href="/terminos.html" target="_blank" rel="noopener">términos</a>, y tengo 14 años o más.</span></label>
+    <div class="aviso-botones">
+      <button type="button" class="btn secondary" onclick="rechazarAviso()">No acepto (salir)</button>
+      <button type="button" class="btn" id="aviso-ok" onclick="aceptarAviso()" disabled>Aceptar y continuar</button>
+    </div>
+    <p id="aviso-msg" class="msg" style="margin:10px 0 0"></p>
+  </div>
+</div>
 
 <script>
 const SUPABASE_URL = 'https://mknmzuvagniweqlljund.supabase.co';
@@ -1269,6 +1290,7 @@ function actualizarPasos() {
 async function actualizarUIUsuario() {
   const { data: { user } } = await db.auth.getUser();
   usuarioActual = user || null;
+  if (exigirAceptacion(user)) return;  /* sin aceptar el aviso no se carga nada de la cuenta */
   const ver = (id, on, tipo = 'block') => { document.getElementById(id).style.display = on ? tipo : 'none'; };
   const oc = (id, oculto) => { document.getElementById(id).hidden = oculto; };
   ver('login-box', !user);
@@ -1312,6 +1334,32 @@ function irARegiones(e) {
   abrirSeccion('regiones');
 }
 
+const VERSION_AVISO = '2026-12-02';  /* súbela cuando cambie el texto del aviso: todos tendrán que aceptarlo de nuevo */
+
+function exigirAceptacion(user) {
+  /* Quien se registró antes de existir el aviso (o con una versión anterior) debe aceptarlo una vez antes de seguir */
+  const meta = (user && user.user_metadata) || {};
+  const fondo = document.getElementById('aviso-fondo');
+  const falta = !!user && meta.version_aviso !== VERSION_AVISO;
+  fondo.hidden = !falta;
+  if (falta) { document.getElementById('aviso-acepto').checked = false; document.getElementById('aviso-ok').disabled = true; }
+  return falta;
+}
+
+async function aceptarAviso() {
+  if (!document.getElementById('aviso-acepto').checked) return;
+  const { error } = await db.auth.updateUser({ data: { acepta_aviso: new Date().toISOString(), version_aviso: VERSION_AVISO } });
+  if (error) { document.getElementById('aviso-msg').textContent = 'No se pudo guardar tu aceptación: ' + error.message; return; }
+  document.getElementById('aviso-fondo').hidden = true;
+  actualizarUIUsuario();
+}
+
+async function rechazarAviso() {
+  document.getElementById('aviso-fondo').hidden = true;
+  await db.auth.signOut();
+  actualizarUIUsuario();
+}
+
 async function registrarse() {
   const msg = document.getElementById('auth-msg');
   if (!document.getElementById('acepto').checked) {
@@ -1321,7 +1369,7 @@ async function registrarse() {
   const email = document.getElementById('email').value;
   const password = document.getElementById('password').value;
   /* se guarda cuándo y qué versión del aviso aceptó (prueba del consentimiento) */
-  const { error } = await db.auth.signUp({ email, password, options: { data: { acepta_aviso: new Date().toISOString(), version_aviso: '2026-12-02' } } });
+  const { error } = await db.auth.signUp({ email, password, options: { data: { acepta_aviso: new Date().toISOString(), version_aviso: VERSION_AVISO } } });
   msg.textContent = error ? error.message : 'Cuenta creada correctamente. Ya puedes pulsar Entrar.';
 }
 

@@ -140,3 +140,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Decisiones de privacidad
 - Cupo tras el borrado: se conserva solo el identificador de chat y los contadores (interés legítimo, informado), con borrado automático a los 12 meses sin actividad (`RETENCION_DIAS`). Gemini: sin facturación mientras sea proyecto de clase; reabrir si pasa a proyecto real.
+
+## 2026-12-02 — Aceptación del aviso para cuentas existentes
+- Quien ya tenía cuenta (o aceptó una versión anterior) ve un diálogo bloqueante al entrar y debe aceptar el aviso una vez (`exigirAceptacion`, `VERSION_AVISO`; guarda `acepta_aviso`/`version_aviso` en la cuenta). «No acepto» cierra la sesión. Probado en navegador real (local) con la sesión simulada. Para forzar una nueva aceptación, subir `VERSION_AVISO`.
