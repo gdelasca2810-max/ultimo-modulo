@@ -182,7 +182,8 @@ class Enrutado(unittest.TestCase):
         prompt = llm.call_args[0][0]
         self.assertIn("1 a 5 líneas", prompt)
         self.assertNotIn("EXACTAMENTE esta estructura", prompt)
-        self.assertEqual(env[0][0], "RESPUESTA_LLM")
+        self.assertTrue(env[0][0].startswith("RESPUESTA_LLM"))
+        self.assertIn("generada con IA", env[0][0])  # la respuesta la redactó un modelo: se avisa
 
 
 class Botones(unittest.TestCase):

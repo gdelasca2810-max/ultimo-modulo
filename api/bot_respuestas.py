@@ -213,6 +213,10 @@ def es_ayuda(texto: str) -> bool:
     return bool(AYUDA.search(normalizar(texto)))
 
 
+# Pie de las respuestas redactadas por un modelo de IA (las armadas por código no lo llevan)
+PIE_IA = "\n\n🤖 <i>Respuesta generada con IA: puede contener errores. Ante una emergencia, sigue a protección civil.</i>"
+
+
 def construir_ayuda() -> str:
     return ("🤖 <b>Puedo ayudarte con esto</b>\n"
             "🌎 <b>Escribe un país o una ciudad</b> (Madrid, Lima, El Salvador…) y te digo cómo está su zona hoy.\n"
@@ -225,7 +229,7 @@ def construir_ayuda() -> str:
             "💬 <b>/cuota</b> — cuántas preguntas con IA te quedan (todo lo demás es gratis e ilimitado).\n"
             "🔒 <b>/privacidad</b> — qué guardo de ti y cómo contactarme · <b>/borrarmisdatos</b> — lo borro.\n"
             "🧹 <b>/olvidar</b> — borro lo que recuerdo de esta conversación.\n\n"
-            "ℹ️ No predigo cuándo ocurrirá un sismo: nadie puede. Te digo si la actividad está dentro de lo normal o no.")
+            "ℹ️ Soy un bot con IA: lo básico lo calculo con datos del USGS y las respuestas abiertas las redacta una IA, que puede equivocarse. No predigo cuándo ocurrirá un sismo: nadie puede.")
 
 
 def construir_lista_zonas(nombres: list) -> str:

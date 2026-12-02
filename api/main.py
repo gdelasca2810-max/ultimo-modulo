@@ -1239,8 +1239,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         texto_c, botones_c = cu.mensaje_pausa_global() if pausada else cu.mensaje_sin_cupo(sb, chat_id)
         responder(texto_c, "cuota", botones_c)
 
-    def con_nota(texto_resp: str) -> str:
-        return texto_resp + (cu.nota_restantes(sb, chat_id) if cobrada else "")
+    def con_nota(texto_resp: str, ia: bool = False) -> str:
+        """Pie de la respuesta: aviso de que la redactó una IA (solo si la redactó, no si la armó el código) y cupo restante."""
+        pie_ia = br.PIE_IA if ia and not texto_resp.lstrip().startswith("⚠️") else ""
+        return texto_resp + pie_ia + (cu.nota_restantes(sb, chat_id) if cobrada else "")
 
     texto = texto_usuario.strip()
     nombres = list(artefacto["tasas_zona"].keys())
@@ -1390,7 +1392,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         resp_h = responder_historico(sb, texto, filtros, memoria)
         if "No pude redactar la respuesta ahora" in resp_h:
             reembolsar()
-        responder(con_nota(resp_h), "historico")
+        responder(con_nota(resp_h, ia=True), "historico")
         return
 
     # 3) Una zona concreta: 3 líneas con botón de detalle (o detalle completo si lo pide)
@@ -1440,7 +1442,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                      "o prueba con el nombre de un país o ciudad.")
     botones = ([[{"text": "Top de hoy", "callback_data": "top"}, {"text": "❓ Qué puedo preguntar", "callback_data": "ayuda"}]]
                if base is PROMPT_BREVE else None)
-    responder(con_nota(respuesta), "riesgo", botones)
+    responder(con_nota(respuesta, ia=True), "riesgo", botones)
 
 
 RAG_DIR = Path(__file__).resolve().parent.parent / "rag" / "conocimiento"
@@ -1526,7 +1528,7 @@ def vincular_telegram(tg_token: str, chat_id: str, codigo: str) -> None:
         texto = ("✅ Telegram vinculado. Recibirás aquí tus alertas sísmicas. "
                  "También puedes preguntarme por cualquier zona.") if ok else                 "⚠️ Código no válido. Genera uno nuevo en el panel web."
     else:
-        texto = ("👋 <b>¡Hola! Soy tu asistente sísmico.</b>\n"
+        texto = ("👋 <b>¡Hola! Soy un bot con inteligencia artificial: tu asistente sísmico.</b>\n"
                  "Te cuento cómo está la actividad sísmica en tu país o ciudad, cuál fue el último terremoto y qué hacer ante un sismo. "
                  "No predigo cuándo ocurrirá uno (nadie puede): te digo si la actividad está dentro de lo normal.\n\n"
                  "👇 Empieza por aquí, o escríbeme un país o una ciudad (por ejemplo «Madrid» o «Lima»).\n"
