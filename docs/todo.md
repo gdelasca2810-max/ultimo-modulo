@@ -64,8 +64,8 @@
 - [ ] Regenerar `data/zona_dia_11a.csv` o documentar cómo obtenerlo para poder reentrenar.
 
 ## Presentación
-- [x] Deck actualizado a 18 diapositivas el 2026-12-02 (métricas actuales del modelo v8, bot por país, seguridad, privacidad y reproducibilidad); revisadas visualmente la 6, 12, 13 y 14.
-- [ ] Revisar visualmente las diapositivas 15 a 18 y ajustar si algún texto se desborda.
+- [x] Deck reducido a 10 diapositivas (10 minutos de exposición) el 2026-12-02, con métricas actuales del modelo v8, producto y bot, seguridad y privacidad; plan de tiempos en las notas de la portada; revisadas visualmente la 4, 6, 7, 8 y 10.
+- [ ] Revisar las diapositivas 2, 3, 5, 6 y 9 (no se tocaron o no se vieron) y ensayar con cronómetro.
 - [ ] Ensayar la demo con Render despierto (abrir `/health` 2 minutos antes).
 - [ ] Actualizar capturas de la web nueva y del bot (plan B si falla la red).
 

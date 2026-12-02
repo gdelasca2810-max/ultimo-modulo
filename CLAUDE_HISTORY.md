@@ -158,3 +158,5 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Presentación y memoria
 - Deck (Artifact de claude.ai) actualizado a 18 diapositivas: fecha, datos, modelo v8, validación con las métricas actuales (ROC-AUC 0,647 / PR-AUC 0,031 / Brier 0,0148 frente a la línea base 0,632 / 0,028 / 0,0148), backend, producto, demo y límites; nuevas: bot, seguridad, privacidad y reproducibilidad. Memoria actualizada (seguridad y privacidad, pendientes, bot, presentación, repo público).
+
+- Presentación reducida a 10 diapositivas por el límite de 10 minutos de exposición (se fusionaron datos+modelo, backend en arquitectura, producto+bot+RAG+historial, seguridad+privacidad+reproducibilidad y límites+cierre); plan de tiempos en las notas de la portada.
