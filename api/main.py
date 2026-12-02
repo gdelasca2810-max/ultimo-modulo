@@ -506,11 +506,17 @@ def construir_catalogo_t3(ahora: datetime):
     return cat, len(recientes)
 
 
+def _exigir_clave_cron(key: str) -> None:
+    """Endpoints de mantenimiento (/vigilar, /historial/cargar, /rag/ingestar): si CRON_SECRET está definido,
+    la clave debe coincidir (comparación en tiempo constante). Sin CRON_SECRET quedan abiertos: ver _avisos_seguridad."""
+    esperada = os.getenv("CRON_SECRET", "")
+    if esperada and not hmac.compare_digest((key or "").encode(), esperada.encode()):
+        raise HTTPException(status_code=401, detail="Clave inválida")
+
+
 @app.api_route("/vigilar", methods=["GET", "POST"])
 def ejecutar_vigilancia(key: str = Query(default="")):
-    cron_secret = os.getenv("CRON_SECRET", "")
-    if cron_secret and key != cron_secret:
-        raise HTTPException(status_code=401, detail="Clave de cron inválida")
+    _exigir_clave_cron(key)
 
     supabase_url = os.environ["SUPABASE_URL"]
     supabase_key = os.environ["SUPABASE_SERVICE_KEY"]
@@ -808,9 +814,7 @@ def _feature_a_fila(ev: dict):
 
 @app.api_route("/historial/cargar", methods=["GET", "POST"])
 def cargar_historial(desde: str, hasta: str, min_mag: float = 4.5, key: str = Query(default="")):
-    cron_secret = os.getenv("CRON_SECRET", "")
-    if cron_secret and key != cron_secret:
-        raise HTTPException(status_code=401, detail="Clave inválida")
+    _exigir_clave_cron(key)
     r = requests.get(
         USGS_URL,
         params={"format": "geojson", "starttime": desde, "endtime": hasta,
@@ -1348,9 +1352,7 @@ def recuperar_conocimiento(pregunta: str, sb, k: int = 3, min_similitud: float =
 
 @app.api_route("/rag/ingestar", methods=["GET", "POST"])
 def ingestar_conocimiento(key: str = Query(default="")):
-    cron_secret = os.getenv("CRON_SECRET", "")
-    if cron_secret and key != cron_secret:
-        raise HTTPException(status_code=401, detail="Clave inválida")
+    _exigir_clave_cron(key)
     try:
         return _ingestar()
     except Exception as e:
@@ -1462,8 +1464,71 @@ def bot_info():
     return {"username": r.json().get("result", {}).get("username", "")}
 
 
+# ── Seguridad del webhook ──────────────────────────────────────────────────────────────────────────
+# 1) Firma: Telegram reenvía el `secret_token` con el que se registró el webhook en la cabecera
+#    X-Telegram-Bot-Api-Secret-Token. Si TELEGRAM_WEBHOOK_SECRET existe, sin esa cabecera se responde 403.
+# 2) Límite por chat: evita que alguien gaste los créditos de IA o inunde el bot (en memoria; se reinicia con el servicio).
+LIMITE_POR_MINUTO = int(os.getenv("BOT_LIMITE_POR_MINUTO", "15"))
+LIMITE_POR_HORA = int(os.getenv("BOT_LIMITE_POR_HORA", "120"))
+_USO_CHATS: dict = {}  # chat_id -> {"t": [instantes], "avisado": bool}
+
+
+def _firma_webhook_valida(request: Request) -> bool:
+    esperado = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+    if not esperado:
+        return True  # sin secreto configurado el webhook queda abierto (ver _avisos_seguridad)
+    dado = request.headers.get("x-telegram-bot-api-secret-token", "")
+    return hmac.compare_digest(dado.encode(), esperado.encode())
+
+
+def _limite_chat(chat_id: str, ahora: float | None = None) -> str:
+    """'ok' si puede seguir; 'aviso' la primera vez que se pasa del límite (se le avisa una vez); 'silencio' después."""
+    import time
+    ahora = time.time() if ahora is None else ahora
+    if len(_USO_CHATS) > 5000:  # no crecer sin límite
+        _USO_CHATS.clear()
+    uso = _USO_CHATS.setdefault(chat_id, {"t": [], "avisado": False})
+    uso["t"] = [t for t in uso["t"] if ahora - t < 3600]
+    ultimo_minuto = sum(1 for t in uso["t"] if ahora - t < 60)
+    if ultimo_minuto >= LIMITE_POR_MINUTO or len(uso["t"]) >= LIMITE_POR_HORA:
+        if uso["avisado"]:
+            return "silencio"
+        uso["avisado"] = True
+        return "aviso"
+    uso["avisado"] = False
+    uso["t"].append(ahora)
+    return "ok"
+
+
+def _avisos_seguridad() -> None:
+    faltan = [n for n in ("CRON_SECRET", "TELEGRAM_WEBHOOK_SECRET", "MCP_AUTH_TOKEN") if not os.getenv(n, "").strip()]
+    if faltan:
+        print(f"[seguridad] AVISO: sin definir {', '.join(faltan)}: los endpoints correspondientes están sin protección "
+              "(ver .env.example y README).", flush=True)
+
+
+_avisos_seguridad()
+
+
+def _frenar_si_abusa(tg_token: str, chat_id: str) -> bool:
+    """True si hay que ignorar el mensaje por exceso de uso (avisa una sola vez)."""
+    estado = _limite_chat(chat_id)
+    if estado == "ok":
+        return False
+    if estado == "aviso":
+        try:
+            requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage", timeout=10, json={
+                "chat_id": chat_id,
+                "text": "⏳ Vas muy rápido y no quiero saturarme. Espera un minuto y sigo contigo."})
+        except Exception:
+            pass
+    return True
+
+
 @app.post("/telegram-webhook")
-def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
+def telegram_webhook(update: dict, background_tasks: BackgroundTasks, request: Request):
+    if not _firma_webhook_valida(request):
+        raise HTTPException(status_code=403, detail="Firma no válida")
     cb = update.get("callback_query")
     if cb:  # pulsación de un botón en línea
         tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
@@ -1474,7 +1539,7 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
                           json={"callback_query_id": cb.get("id")}, timeout=5)
         except Exception:
             pass
-        if not chat_id:
+        if not chat_id or _frenar_si_abusa(tg_token, chat_id):
             return {"ok": True}
         if dato == "top":
             texto_cb = "/riesgo"
@@ -1509,6 +1574,8 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks):
         return {"ok": True}
 
     tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+    if _frenar_si_abusa(tg_token, chat_id):
+        return {"ok": True}
 
     if texto_usuario.startswith("/start"):
         codigo = texto_usuario.partition(" ")[2].strip()

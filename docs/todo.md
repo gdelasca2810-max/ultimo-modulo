@@ -45,7 +45,7 @@
 - [ ] Alertas de prueba a 0.5x: dejar solo las que se quieran mantener.
 - [ ] Fichas de terremotos famosos para el RAG (Tohoku 2011, Chile 2010, Nepal 2015, Turquía 2023) en `rag/conocimiento/`.
 - [ ] Comprobar que el cron horario corre (la web mostró datos de hace 26 h). El 2026-11-25 el job de las 16 h falló por respuesta demasiado grande (posible arranque en frío de Render): añadir job de calentamiento a las 15:50 contra `/docs`, activar reintentos.
-- [ ] Opcional (no es un fallo): definir `CRON_SECRET` en Render. Sin la variable, `/vigilar`, `/historial/cargar` y `/rag/ingestar` no piden clave (`api/main.py`); definirla solo evita que un tercero las lance. Si se define, añadir `?key=` en la URL de cron-job.org.
+- [ ] **Seguridad (2026-12-02, ver `docs/seguridad.md`):** definir `CRON_SECRET` y `TELEGRAM_WEBHOOK_SECRET` en Render; añadir `?key=` a la URL de `/vigilar` en cron-job.org; re-registrar el webhook con `secret_token`; ejecutar `db/seguridad_vinculos.sql` en Supabase; `npx vercel --prod` para las cabeceras. Hasta entonces `/vigilar`, `/historial/cargar`, `/rag/ingestar` y el webhook están abiertos.
 - [ ] Regenerar `data/zona_dia_11a.csv` o documentar cómo obtenerlo para poder reentrenar.
 
 ## Presentación

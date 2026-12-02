@@ -108,12 +108,16 @@ Necesitas cuentas gratuitas en Supabase, Render, Vercel y un bot de Telegram. La
 1. **Supabase**: crea un proyecto y, en *SQL Editor*, ejecuta en este orden: `db/00_tablas_base.sql` → `db/seguridad_y_telegram.sql` → `db/zonas_riesgo_hoy.sql` → `db/rag_pgvector.sql` → `db/sismos_historicos.sql` → `db/memoria_chat.sql` → `db/pais_chat.sql`. El primero crea las 20 zonas y las alertas; los demás añaden RLS, RAG, historial y memoria del bot.
 2. **Telegram**: crea un bot con `@BotFather` y guarda el token.
 3. **API en Render**: *New → Blueprint* sobre este repositorio (`render.yaml`). Carga las variables de `.env.example` (mínimo `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `GEMINI_API_KEY`).
-4. **Webhook del bot** (una vez): `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<tu-servicio>.onrender.com/telegram-webhook`
+4. **Webhook del bot** (una vez), con un secreto que Telegram reenvía en cada llamada. Define `TELEGRAM_WEBHOOK_SECRET` en Render (letras, números, `_` y `-`) y registra: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<tu-servicio>.onrender.com/telegram-webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>`
 5. **Web en Vercel**: en `public/index.html` cambia `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `API` (líneas ~686–689) por los de tu proyecto y ejecuta `npx vercel --prod`. La clave `anon` es pública por diseño; la `service_role` nunca va en la web.
-6. **Vigilancia horaria**: un cron externo (p. ej. cron-job.org) que llame a `GET https://<tu-servicio>.onrender.com/vigilar?key=<CRON_SECRET>`.
+6. **Vigilancia horaria**: define `CRON_SECRET` en Render y un cron externo (p. ej. cron-job.org) que llame a `GET https://<tu-servicio>.onrender.com/vigilar?key=<CRON_SECRET>`. Sin `CRON_SECRET` los endpoints de mantenimiento quedan abiertos.
 7. **Conocimiento y historial (opcional)**: `GET /rag/ingestar` indexa `rag/conocimiento/*.md`; `GET /historial/cargar?desde=2015-01-01&hasta=2026-12-01` carga el historial M4,5+ (por tramos de pocos años).
 
 Despliegue en detalle: [`docs/deploy/render.md`](docs/deploy/render.md) y [`docs/deploy/vercel.md`](docs/deploy/vercel.md).
+
+## Seguridad
+
+Secretos solo en variables de entorno (nunca en el repositorio), RLS en todas las tablas de Supabase, firma del webhook de Telegram, clave en los endpoints de mantenimiento, token en el MCP y límite de mensajes por chat. Modelo de amenazas, estado y pasos de endurecimiento: [`docs/seguridad.md`](docs/seguridad.md).
 
 ## Reproducir los datos y el modelo
 

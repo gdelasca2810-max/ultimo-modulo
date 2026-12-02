@@ -125,3 +125,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-12-02 — Repositorio listo para evaluadores
 - Nuevos: `README.md` (qué es, arquitectura con diagrama, prueba sin claves, puesta en marcha, límites), `.env.example`, `docs/README.md` (índice) y `docs/reproducir_datos_y_modelo.md` (descarga USGS → dataset → entrenamiento; verificado: 78 360 filas / 1 464 positivos y v8 reproducido byte a byte).
 - Faltaban en el repo y se recuperaron de la base real (solo lectura): `db/00_tablas_base.sql` (zonas_sismicas con las 20 zonas y alertas_usuario) y `db/rag_pgvector.sql` (estaba vacío). Todo el SQL de `db/` pasa un análisis de sintaxis de PostgreSQL.
+
+## 2026-12-02 — Endurecimiento de seguridad
+- Auditoría (git, RLS, endpoints en vivo): `CRON_SECRET` y firma del webhook sin definir en Render; política de inserción de `vinculos_telegram` permitía fijar `chat_id`. Código: `_exigir_clave_cron`, `TELEGRAM_WEBHOOK_SECRET` (403 sin firma), límite 15/min y 120/h por chat, cabeceras en `vercel.json`, avisos `[seguridad]` al arrancar; `db/seguridad_vinculos.sql`; `docs/seguridad.md`; `tests/test_seguridad.py`. Pasos del usuario (Render, cron-job.org, setWebhook, SQL, Vercel) en `docs/seguridad.md`.
