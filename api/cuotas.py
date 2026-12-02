@@ -8,6 +8,7 @@ con botones en su Telegram. El admin no tiene límite.
 Estado en la tabla `cuota_chat` (db/cuota_chat.sql). Si la tabla no existe o falla, se usa un respaldo en memoria
 (se pierde al reiniciar el servicio): el límite sigue funcionando, solo es menos duradero.
 """
+import html
 import os
 from datetime import datetime, timezone
 
@@ -66,6 +67,15 @@ def consumir(sb, chat_id: str, nombre: str = "") -> bool:
         cambios["nombre"] = nombre
     _guardar(sb, fila, cambios)
     return True
+
+
+def devolver(sb, chat_id: str) -> None:
+    """Reembolsa una pregunta cuando la IA falló y el usuario no recibió respuesta."""
+    if es_admin(chat_id):
+        return
+    fila = _leer(sb, chat_id)
+    if int(fila["usadas"]) > 0:
+        _guardar(sb, fila, {"usadas": int(fila["usadas"]) - 1})
 
 
 def restantes(sb, chat_id: str):
@@ -131,7 +141,7 @@ def nota_restantes(sb, chat_id: str) -> str:
 
 
 def solicitud_para_admin(fila: dict):
-    quien = fila.get("nombre") or "un usuario"
+    quien = html.escape(fila.get("nombre") or "un usuario")  # el nombre lo pone el usuario: sin HTML en el aviso al admin
     texto = (f"📩 <b>Solicitud de {BLOQUE} preguntas más</b>\n"
              f"Usuario: {quien}\nChat: <code>{fila['chat_id']}</code>\n"
              f"Usó {fila['usadas']} de {fila['concedidas']} preguntas con IA.")

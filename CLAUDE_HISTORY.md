@@ -131,3 +131,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Cupo de preguntas con IA
 - Cada chat tiene 10 preguntas con IA en total (solo cuentan abiertas, sismos pasados y búsqueda de víctimas/daños; lo demás es gratis). Al agotarlas pide 10 más con un botón; al admin (`TELEGRAM_CHAT_ID`) le llega «Aprobar +10 / Rechazar» y al usuario se le avisa. Admin ilimitado; `/olvidar` no reinicia el cupo; `/cuota` muestra el estado. `api/cuotas.py`, `db/cuota_chat.sql` (respaldo en memoria sin la tabla), `tests/test_cuotas.py`.
+
+## 2026-12-02 — Auditoría completa e inyección de prompt
+- Re-escaneo: sin claves en archivos ni historial; endpoints sensibles responden 401/403; `pip-audit` sobre las dependencias que Render instalaría: sin vulnerabilidades conocidas. Nuevo `api/saneo.py`: datos delimitados + regla anti-inyección en todos los prompts, salida del modelo saneada (sin enlaces ajenos ni HTML raro), `lugar` del filtro solo letras, nombre del usuario escapado en el aviso al admin. El cupo se reembolsa si la IA falla. `tests/test_inyeccion.py` (12 pruebas).

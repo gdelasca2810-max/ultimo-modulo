@@ -24,12 +24,14 @@ try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan 
     from . import bot_respuestas as br
     from . import bot_paises as bp
     from . import cuotas as cu
+    from . import saneo as sn
 except ImportError:
     from features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                              cargar_zonas, features_vivas, inbox, replicas_incremental)
     import bot_respuestas as br
     import bot_paises as bp
     import cuotas as cu
+    import saneo as sn
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
 
@@ -717,7 +719,7 @@ def llamar_llm(prompt: str):
         ultimo_error = f"{modelo} ({r.status_code}): {r.text[:120]}"
         print(f"[gemini] {ultimo_error}", flush=True)
         errores.append(f"{modelo} ({r.status_code})")
-    return respuesta, errores
+    return sn.sanear_salida_llm(respuesta), errores  # sin enlaces ni HTML raro aunque una inyección lo pida
 
 
 def buscar_extra_web(pregunta: str, evento: str) -> str | None:
@@ -728,8 +730,9 @@ def buscar_extra_web(pregunta: str, evento: str) -> str | None:
     if not gemini_key:
         return None
     prompt = (
-        f"Evento confirmado por USGS: {evento}.\n"
-        f"Pregunta del usuario: {pregunta}\n"
+        sn.REGLA_ANTI_INYECCION +
+        f"Evento confirmado por USGS: {sn.como_dato(evento, 'datos_externos', 300)}\n"
+        f"Pregunta del usuario: {sn.como_dato(pregunta, 'pregunta_usuario')}\n"
         "Usa la búsqueda web para responder SOLO lo que pregunta más allá de los datos del evento (por ejemplo "
         "fallecidos, heridos, daños, tsunami, réplicas). Máximo 4 líneas, en español, texto plano (sin markdown, sin listas). "
         "Reglas: no inventes cifras; si las fuentes difieren, da el rango y di que es aproximado; si no encuentras "
@@ -752,7 +755,7 @@ def buscar_extra_web(pregunta: str, evento: str) -> str | None:
     texto = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
     if not texto or "SIN_DATOS" in texto:
         return None
-    texto = html.escape(re.sub(r"[*_#`]+", "", texto))[:900]
+    texto = html.escape(re.sub(r"[*_#`]+", "", sn.sanear_salida_llm(re.sub(r"<[^>]*>", "", texto))))[:900]
     fuentes, vistos = [], set()
     for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", []):
         w = ch.get("web") or {}
@@ -893,9 +896,10 @@ def olvidar_memoria(sb, chat_id: str) -> bool:
 def bloque_memoria(memoria: list) -> str:
     if not memoria:
         return ""
-    lineas = "\n".join(f"{'Usuario' if m['rol'] == 'usuario' else 'Bot'}: {m['texto'][:600]}" for m in memoria)
+    lineas = "\n".join(f"{'Usuario' if m['rol'] == 'usuario' else 'Bot'}: {sn.limpiar_dato(m['texto'], 600)}" for m in memoria)
     return ("\nConversación reciente con este usuario (úsala SOLO para entender referencias como «ese sismo» o "
-            "«y en esa zona»; los datos válidos son siempre los calculados ahora):\n" + lineas + "\n")
+            "«y en esa zona»; los datos válidos son siempre los calculados ahora):\n"
+            "<conversacion_previa>\n" + lineas + "\n</conversacion_previa>\n")
 
 
 def es_seguimiento(texto: str, memoria: list) -> bool:
@@ -921,7 +925,8 @@ def extraer_filtros_historicos(texto: str, memoria: list | None = None):
         '"mag_aprox": la magnitud que dice el usuario (número) o null. '
         '"dias_antes": cuántos días antes del sismo evaluar (1 si dice «un día antes», 0 si dice «justo antes»). '
         'Si no es una consulta de sismos pasados responde {"historico": false}. '
-        + bloque_memoria(memoria) + f"Pregunta: {texto}"
+        + sn.REGLA_ANTI_INYECCION + bloque_memoria(memoria) + "Pregunta: " + sn.como_dato(texto, "pregunta_usuario")
+        + " Responde únicamente el JSON."
     )
     salida, _ = llamar_llm(prompt)
     m = re.search(r"\{.*\}", salida or "", re.S)
@@ -947,7 +952,7 @@ def extraer_filtros_historicos(texto: str, memoria: list | None = None):
             "fecha_pedida": pedida,
             "mag_aprox": mag_aprox,
             "min_mag": min_mag,
-            "lugar": str(f.get("lugar") or "").strip(),
+            "lugar": re.sub(r"[^\w\s'-]", "", str(f.get("lugar") or "")).strip()[:40],  # solo letras: va dentro de un ilike
             "limite": 10 if retro else max(1, min(int(f.get("limite") or 5), 10)),
             "retro": retro,
             "dias_antes": max(0, min(int(f.get("dias_antes") if f.get("dias_antes") is not None else 1), 7)),
@@ -998,10 +1003,11 @@ def responder_historico(sb, texto_usuario: str, f: dict, memoria: list | None = 
         "Usa EXCLUSIVAMENTE estos datos (no inventes fechas, magnitudes ni lugares). Si no hay resultados, dilo y sugiere "
         "ampliar fechas o bajar la magnitud. Presenta los sismos como lista (fecha, magnitud, lugar) y una frase de contexto. "
         f"Termina EXACTAMENTE con esta línea: {fuente}\n\n"
-        f"Sismos encontrados:\n{datos}\n"
-        + (f"\nConocimiento de apoyo (opcional):\n{ficha}\n" if ficha else "")
+        + sn.REGLA_ANTI_INYECCION
+        + f"Sismos encontrados:\n{sn.como_dato(datos, 'datos_externos', 3000)}\n"
+        + (f"\nConocimiento de apoyo (opcional):\n{sn.como_dato(ficha, 'conocimiento', 2000)}\n" if ficha else "")
         + bloque_memoria(memoria or [])
-        + f"\nPregunta: {texto_usuario}"
+        + "\nPregunta: " + sn.como_dato(texto_usuario, "pregunta_usuario") + sn.RECORDATORIO_FINAL
     )
     respuesta, errores = llamar_llm(prompt)
     if not respuesta:
@@ -1187,6 +1193,23 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         cobrada = cu.consumir(sb, chat_id, remitente)
         return cobrada
 
+    def reembolsar() -> None:
+        """La IA falló y el usuario no recibió respuesta: no se le descuenta la pregunta."""
+        nonlocal cobrada
+        if cobrada:
+            cu.devolver(sb, chat_id)
+            cobrada = False
+
+    def extra_con_cupo(pregunta: str, evento: str):
+        """Búsqueda web de víctimas/daños: cuesta una pregunta, que se devuelve si no hubo respuesta."""
+        era_nueva = not cobrada
+        if not cobrar():
+            return None
+        resultado = buscar_extra_web(pregunta, evento)
+        if resultado is None and era_nueva:
+            reembolsar()
+        return resultado
+
     def sin_cupo() -> None:
         texto_c, botones_c = cu.mensaje_sin_cupo(sb, chat_id)
         responder(texto_c, "cuota", botones_c)
@@ -1238,10 +1261,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         if fila is None:
             enviar_respuesta_tg(tg_token, chat_id, msg_id, "Esa solicitud ya estaba resuelta.", None)
         elif decision == "ok":
-            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"✅ Aprobadas {cu.BLOQUE} preguntas más para {fila.get('nombre') or objetivo}.", None)
+            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"✅ Aprobadas {cu.BLOQUE} preguntas más para {html.escape(str(fila.get('nombre') or objetivo))}.", None)
             enviar_respuesta_tg(tg_token, objetivo.strip(), None, f"✅ ¡Aprobado! Te di {cu.BLOQUE} preguntas más con IA.", None)
         else:
-            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"❌ Rechazada la solicitud de {fila.get('nombre') or objetivo}.", None)
+            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"❌ Rechazada la solicitud de {html.escape(str(fila.get('nombre') or objetivo))}.", None)
             enviar_respuesta_tg(tg_token, objetivo.strip(), None,
                                 "Por ahora no pude darte más preguntas con IA. Lo demás sigue disponible: países, ciudades, últimos terremotos y qué hacer.", None)
         return
@@ -1278,7 +1301,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                         {"text": "⏱️ Hace cuánto", "callback_data": f"hc:{clave_pais}"}]])
         return
     r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""),
-                         lambda pregunta, evento: buscar_extra_web(pregunta, evento) if cobrar() else None,
+                         extra_con_cupo,
                          lambda: evaluar_zonas_db(sb))
     if r_pais:
         if r_pais["tipo"] in ("pais_ultimos", "pais_hace_cuanto"):
@@ -1314,7 +1337,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         responder(con_nota(resp), "retro")
         return
     if filtros:
-        responder(con_nota(responder_historico(sb, texto, filtros, memoria)), "historico")
+        resp_h = responder_historico(sb, texto, filtros, memoria)
+        if "No pude redactar la respuesta ahora" in resp_h:
+            reembolsar()
+        responder(con_nota(resp_h), "historico")
         return
 
     # 3) Una zona concreta: 3 líneas con botón de detalle (o detalle completo si lo pide)
@@ -1346,7 +1372,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         bloque_rag = (
             "\n\nConocimiento de apoyo (úsalo SOLO si ayuda a explicar un concepto o dar consejos de seguridad; "
             "no inventes nada fuera de esto y de los datos; si lo usas, añade al final una línea 📚 <i>Fuente: base de conocimiento</i>):\n"
-            + "\n".join(f"- {f['contenido']}" for f in contexto_rag)
+            + sn.como_dato("\n".join(f"- {f['contenido']}" for f in contexto_rag), "conocimiento", 2500)
         )
     if len(zonas_citadas) == 1 and detalle:  # detalle de UNA zona: solo sus datos
         datos = [_linea_zona_llm(e) for e in evals if e["zona"] == zonas_citadas[0]]
@@ -1354,10 +1380,12 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     else:
         datos = [_linea_zona_llm(e) for e in evals]
         base = PROMPT_BREVE
-    prompt = base + "\n".join(datos) + bloque_rag + bloque_memoria(memoria) + f"\n\nPregunta del usuario: {texto}"
+    prompt = (base + sn.REGLA_ANTI_INYECCION + "\n".join(datos) + bloque_rag + bloque_memoria(memoria)
+              + "\n\nPregunta del usuario: " + sn.como_dato(texto, "pregunta_usuario") + sn.RECORDATORIO_FINAL)
     respuesta, errores = llamar_llm(prompt)
     if not respuesta:
         print(f"[llm] sin respuesta: {errores}", flush=True)  # el detalle técnico va al log, no al usuario
+        reembolsar()
         respuesta = ("⚠️ Ahora mismo no puedo responder a eso. Inténtalo de nuevo en un minuto, "
                      "o prueba con el nombre de un país o ciudad.")
     botones = ([[{"text": "Top de hoy", "callback_data": "top"}, {"text": "❓ Qué puedo preguntar", "callback_data": "ayuda"}]]
