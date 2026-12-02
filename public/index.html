@@ -1374,14 +1374,18 @@ function iniciarCaptcha() {
   caja.hidden = false;
   const pintar = () => { captchaWidget = turnstile.render(caja, {
     sitekey: TURNSTILE_SITE_KEY, theme: 'auto', language: 'es',
-    callback: t => { captchaToken = t; }, 'expired-callback': () => { captchaToken = null; }, 'error-callback': () => { captchaToken = null; }
+    callback: t => { captchaToken = t; avisarCaptcha(''); }, 'expired-callback': () => { captchaToken = null; },
+    'error-callback': () => { captchaToken = null; avisarCaptcha(CAPTCHA_BLOQUEADO); return true; }
   }); };
   if (window.turnstile) { pintar(); return; }
   const sc = document.createElement('script');
   sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-  sc.async = true; sc.onload = pintar;
+  sc.async = true; sc.onload = pintar; sc.onerror = () => avisarCaptcha(CAPTCHA_BLOQUEADO);
   document.head.appendChild(sc);
 }
+
+const CAPTCHA_BLOQUEADO = 'No se pudo cargar la verificación anti-robots (Cloudflare). Suele deberse a un bloqueador de anuncios, una extensión de privacidad, una VPN o una red que bloquea challenges.cloudflare.com. Desactívalo para este sitio, prueba otro navegador o red, y recarga la página.';
+function avisarCaptcha(texto) { const m = document.getElementById('auth-msg'); if (m) m.textContent = texto; }
 
 function opcionesCaptcha() {
   return TURNSTILE_SITE_KEY ? { captchaToken } : {};

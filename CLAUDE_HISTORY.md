@@ -152,3 +152,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Turnstile con la Site key real
 - Pegada la Site key pública de Cloudflare Turnstile en `public/index.html` y subida `VERSION_AVISO` a `2026-12-02.2` (el aviso ya menciona Turnstile; todos los usuarios deben aceptarlo de nuevo una vez). Falta: desplegar la web y activar CAPTCHA en Supabase con la Secret key.
+
+## 2026-12-02 — Mensaje claro si el CAPTCHA no carga
+- Diagnóstico: en la web publicada el widget de Turnstile se resuelve bien (token recibido); «no es posible conectar» viene del navegador/red del usuario (bloqueador, extensión, VPN, DNS) que bloquea challenges.cloudflare.com. La web ahora avisa con un mensaje claro y accionable si el widget falla o su script no carga.
