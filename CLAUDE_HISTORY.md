@@ -155,3 +155,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Mensaje claro si el CAPTCHA no carga
 - Diagnóstico: en la web publicada el widget de Turnstile se resuelve bien (token recibido); «no es posible conectar» viene del navegador/red del usuario (bloqueador, extensión, VPN, DNS) que bloquea challenges.cloudflare.com. La web ahora avisa con un mensaje claro y accionable si el widget falla o su script no carga.
+
+## 2026-12-02 — Presentación y memoria
+- Deck (Artifact de claude.ai) actualizado a 18 diapositivas: fecha, datos, modelo v8, validación con las métricas actuales (ROC-AUC 0,647 / PR-AUC 0,031 / Brier 0,0148 frente a la línea base 0,632 / 0,028 / 0,0148), backend, producto, demo y límites; nuevas: bot, seguridad, privacidad y reproducibilidad. Memoria actualizada (seguridad y privacidad, pendientes, bot, presentación, repo público).

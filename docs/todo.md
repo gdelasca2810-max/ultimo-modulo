@@ -64,9 +64,10 @@
 - [ ] Regenerar `data/zona_dia_11a.csv` o documentar cómo obtenerlo para poder reentrenar.
 
 ## Presentación
-- [ ] Revisar visualmente las diapositivas nuevas (RAG, historial, 6 y 7 reescritas).
+- [x] Deck actualizado a 18 diapositivas el 2026-12-02 (métricas actuales del modelo v8, bot por país, seguridad, privacidad y reproducibilidad); revisadas visualmente la 6, 12, 13 y 14.
+- [ ] Revisar visualmente las diapositivas 15 a 18 y ajustar si algún texto se desborda.
 - [ ] Ensayar la demo con Render despierto (abrir `/health` 2 minutos antes).
-- [ ] Actualizar capturas de la web nueva.
+- [ ] Actualizar capturas de la web nueva y del bot (plan B si falla la red).
 
 ## Decisiones pendientes
 - [ ] Qué commitear: `.vscode/`, `AGENTS.MD`. El workflow `vigilancia_sismica.yml` NO.
