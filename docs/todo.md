@@ -21,7 +21,7 @@
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 
 ## Repositorio público (2026-12-02)
-- [ ] Supabase > Authentication: activar CAPTCHA (hCaptcha/Turnstile) y límites de registro.
+- [ ] CAPTCHA: el código de la web ya está (Cloudflare Turnstile); falta crear el widget, pegar la Site key en `public/index.html`, desplegar y activarlo en Supabase (pasos en `docs/seguridad.md`). Después, ajustar Authentication > Rate Limits.
 - [ ] OpenAI: límite de gasto mensual (el tope global diario de IA es la primera barrera, `IA_LIMITE_DIARIO` en Render).
 
 ## Privacidad (2026-12-02)

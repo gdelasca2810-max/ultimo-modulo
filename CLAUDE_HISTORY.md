@@ -146,3 +146,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Repositorio público: tope global de IA y limpieza
 - Revisión como atacante con la clave pública: las 7 tablas internas devuelven 0 filas, registro con confirmación de correo, token antiguo del MCP rotado (401). Nuevo tope global diario de preguntas con IA (`IA_LIMITE_DIARIO`=200, contador del día en `cuota_chat` con id `global:AAAA-MM-DD`; pausa sin gastar cupo y aviso único al admin). `.vscode/` fuera del repositorio; documentos corregidos («público»). `tests/test_tope_global.py`.
+
+## 2026-12-02 — CAPTCHA (código de la web)
+- Integrado Cloudflare Turnstile en el formulario de acceso (`TURNSTILE_SITE_KEY`, vacío = desactivado): bloquea registro e inicio de sesión sin token, envía `captchaToken` a Supabase y reinicia el widget tras cada intento. Probado en navegador real con la clave de pruebas de Cloudflare. Falta crear el widget, pegar la Site key, desplegar y activarlo en Supabase (`docs/seguridad.md`).

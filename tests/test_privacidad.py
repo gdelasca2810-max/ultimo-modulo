@@ -192,7 +192,8 @@ class PaginasLegales(unittest.TestCase):
     def test_la_web_exige_aceptar_y_enlaza_las_paginas(self):
         t = self.leer("index.html")
         for esperado in ('id="acepto"', "/privacidad.html", "/terminos.html", "acepta_aviso", "eliminarCuenta", "/cuenta/eliminar",
-                         'id="aviso-fondo"', "exigirAceptacion", "VERSION_AVISO", "aceptarAviso", "rechazarAviso"):
+                         'id="aviso-fondo"', "exigirAceptacion", "VERSION_AVISO", "aceptarAviso", "rechazarAviso",
+                         "TURNSTILE_SITE_KEY", "captchaToken", 'id="captcha-box"', "exigeCaptcha"):
             self.assertIn(esperado, t, esperado)
 
 

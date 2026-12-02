@@ -65,4 +65,15 @@ El repositorio es público: cualquiera puede leer el código, la arquitectura y 
 - Como se ve cómo funciona el cupo por chat, se añadió el tope global diario para que crear muchas cuentas de Telegram no dispare el gasto.
 - `.vscode/` está ignorado (rutas locales). Si se añade un secreto por error: rotarlo de inmediato; borrarlo del historial no basta.
 
-Pendiente fuera del código: CAPTCHA y límites de registro en Supabase > Authentication, y límite de gasto mensual en OpenAI.
+### Activar el CAPTCHA (Cloudflare Turnstile, gratis)
+
+La web ya trae el código (`TURNSTILE_SITE_KEY` en `public/index.html`, vacío = desactivado). Orden obligatorio para no bloquear los accesos:
+
+1. Cloudflare (`dash.cloudflare.com` → Turnstile → Add widget): dominio `ultimo-modulo.vercel.app`, modo *Managed*. Copia la **Site key** (pública) y la **Secret key** (privada: no la pegues en el código ni en el chat).
+2. Pega la Site key en `TURNSTILE_SITE_KEY` de `public/index.html`, sube `VERSION_AVISO` (el aviso de privacidad ya menciona Turnstile) y despliega con `npx vercel --prod`.
+3. Supabase → Authentication → Attack Protection → activa *Enable Captcha protection*, proveedor *Cloudflare Turnstile*, pega la Secret key y guarda.
+4. Prueba: crear cuenta y entrar (el widget debe aparecer y resolverse solo).
+
+Si se activa en Supabase antes de desplegar la web con la Site key, nadie podrá entrar hasta desplegarla.
+
+Además, en Supabase → Authentication → Rate Limits puedes bajar los límites de registros e inicios de sesión por hora y por IP. Pendiente aparte: límite de gasto mensual en OpenAI.

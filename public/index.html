@@ -464,6 +464,7 @@ footer a { color: inherit; text-decoration: underline; }
               <button type="submit" class="btn" style="flex:1; justify-content:center;">Entrar</button>
               <button type="button" class="btn secondary" style="flex:1; justify-content:center;" onclick="registrarse()">Crear cuenta</button>
             </div>
+            <div id="captcha-box" hidden></div>
             <p id="auth-msg" class="msg"></p>
           </form>
         </div>
@@ -1360,17 +1361,55 @@ async function rechazarAviso() {
   actualizarUIUsuario();
 }
 
+/* ---------- Verificación anti-robots (Cloudflare Turnstile) ----------
+   Solo se activa si TURNSTILE_SITE_KEY tiene valor. Orden para activarlo sin romper el acceso:
+   1) crear el widget en Cloudflare y pegar aquí la «site key» (pública), 2) desplegar la web,
+   3) activar CAPTCHA en Supabase > Authentication > Attack Protection con la «secret key». */
+let TURNSTILE_SITE_KEY = '';
+let captchaToken = null, captchaWidget = null;
+
+function iniciarCaptcha() {
+  if (!TURNSTILE_SITE_KEY) return;
+  const caja = document.getElementById('captcha-box');
+  caja.hidden = false;
+  const pintar = () => { captchaWidget = turnstile.render(caja, {
+    sitekey: TURNSTILE_SITE_KEY, theme: 'auto', language: 'es',
+    callback: t => { captchaToken = t; }, 'expired-callback': () => { captchaToken = null; }, 'error-callback': () => { captchaToken = null; }
+  }); };
+  if (window.turnstile) { pintar(); return; }
+  const sc = document.createElement('script');
+  sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  sc.async = true; sc.onload = pintar;
+  document.head.appendChild(sc);
+}
+
+function opcionesCaptcha() {
+  return TURNSTILE_SITE_KEY ? { captchaToken } : {};
+}
+
+function exigeCaptcha(msg) {
+  if (TURNSTILE_SITE_KEY && !captchaToken) { msg.textContent = 'Completa la verificación anti-robots para continuar.'; return true; }
+  return false;
+}
+
+function reiniciarCaptcha() {
+  captchaToken = null;  /* cada token sirve una sola vez */
+  if (TURNSTILE_SITE_KEY && window.turnstile && captchaWidget !== null) turnstile.reset(captchaWidget);
+}
+
 async function registrarse() {
   const msg = document.getElementById('auth-msg');
   if (!document.getElementById('acepto').checked) {
     msg.textContent = 'Para crear la cuenta, marca que has leído el aviso de privacidad y los términos.';
     return;
   }
+  if (exigeCaptcha(msg)) return;
   const email = document.getElementById('email').value;
   const password = document.getElementById('password').value;
   /* se guarda cuándo y qué versión del aviso aceptó (prueba del consentimiento) */
-  const { error } = await db.auth.signUp({ email, password, options: { data: { acepta_aviso: new Date().toISOString(), version_aviso: VERSION_AVISO } } });
-  msg.textContent = error ? error.message : 'Cuenta creada correctamente. Ya puedes pulsar Entrar.';
+  const { error } = await db.auth.signUp({ email, password, options: { ...opcionesCaptcha(), data: { acepta_aviso: new Date().toISOString(), version_aviso: VERSION_AVISO } } });
+  reiniciarCaptcha();
+  msg.textContent = error ? error.message : 'Cuenta creada correctamente. Revisa tu correo si te pedimos confirmarlo y pulsa Entrar.';
 }
 
 async function eliminarCuenta(e) {
@@ -1393,8 +1432,11 @@ async function eliminarCuenta(e) {
 async function iniciarSesion() {
   const email = document.getElementById('email').value;
   const password = document.getElementById('password').value;
-  const { error } = await db.auth.signInWithPassword({ email, password });
-  if (error) document.getElementById('auth-msg').textContent = error.message;
+  const msg = document.getElementById('auth-msg');
+  if (exigeCaptcha(msg)) return;
+  const { error } = await db.auth.signInWithPassword({ email, password, options: opcionesCaptcha() });
+  reiniciarCaptcha();
+  if (error) msg.textContent = error.message;
   else actualizarUIUsuario();
 }
 
@@ -1499,6 +1541,7 @@ async function borrarAlerta(id) {
 
 /* ---------- Arranque ---------- */
 document.documentElement.classList.add('js');
+iniciarCaptcha();  /* no hace nada mientras TURNSTILE_SITE_KEY esté vacía */
 document.querySelectorAll('.kpi, .step').forEach((el, i) => { el.classList.add('reveal'); el.style.setProperty('--d', (i % 4) * 0.08 + 's'); });
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
