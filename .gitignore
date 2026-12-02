@@ -8,3 +8,6 @@ data/candidate/
 api/*_candidate.joblib
 .vercel
 data/exploracion/
+
+# Archivos temporales del CLI de Supabase (vinculo local al proyecto)
+supabase/
