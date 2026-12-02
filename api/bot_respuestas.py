@@ -222,6 +222,7 @@ def construir_ayuda() -> str:
             "📊 <b>/riesgo</b> — cómo está el mundo ahora mismo.\n"
             "🕰️ «¿Hubo un sismo fuerte ayer?» o «mira las 96 h antes de ese sismo».\n"
             "📍 <b>/pais</b> — guarda tu país para preguntar «en mi país».\n"
+            "💬 <b>/cuota</b> — cuántas preguntas con IA te quedan (todo lo demás es gratis e ilimitado).\n"
             "🧹 <b>/olvidar</b> — borro lo que recuerdo de esta conversación.\n\n"
             "ℹ️ No predigo cuándo ocurrirá un sismo: nadie puede. Te digo si la actividad está dentro de lo normal o no.")
 

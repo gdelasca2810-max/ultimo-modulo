@@ -128,3 +128,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Endurecimiento de seguridad
 - Auditoría (git, RLS, endpoints en vivo): `CRON_SECRET` y firma del webhook sin definir en Render; política de inserción de `vinculos_telegram` permitía fijar `chat_id`. Código: `_exigir_clave_cron`, `TELEGRAM_WEBHOOK_SECRET` (403 sin firma), límite 15/min y 120/h por chat, cabeceras en `vercel.json`, avisos `[seguridad]` al arrancar; `db/seguridad_vinculos.sql`; `docs/seguridad.md`; `tests/test_seguridad.py`. Pasos del usuario (Render, cron-job.org, setWebhook, SQL, Vercel) en `docs/seguridad.md`.
+
+## 2026-12-02 — Cupo de preguntas con IA
+- Cada chat tiene 10 preguntas con IA en total (solo cuentan abiertas, sismos pasados y búsqueda de víctimas/daños; lo demás es gratis). Al agotarlas pide 10 más con un botón; al admin (`TELEGRAM_CHAT_ID`) le llega «Aprobar +10 / Rechazar» y al usuario se le avisa. Admin ilimitado; `/olvidar` no reinicia el cupo; `/cuota` muestra el estado. `api/cuotas.py`, `db/cuota_chat.sql` (respaldo en memoria sin la tabla), `tests/test_cuotas.py`.

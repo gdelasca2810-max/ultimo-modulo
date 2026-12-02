@@ -105,7 +105,7 @@ python -m unittest discover tests
 
 Necesitas cuentas gratuitas en Supabase, Render, Vercel y un bot de Telegram. Las variables están documentadas en [`.env.example`](.env.example).
 
-1. **Supabase**: crea un proyecto y, en *SQL Editor*, ejecuta en este orden: `db/00_tablas_base.sql` → `db/seguridad_y_telegram.sql` → `db/zonas_riesgo_hoy.sql` → `db/rag_pgvector.sql` → `db/sismos_historicos.sql` → `db/memoria_chat.sql` → `db/pais_chat.sql`. El primero crea las 20 zonas y las alertas; los demás añaden RLS, RAG, historial y memoria del bot.
+1. **Supabase**: crea un proyecto y, en *SQL Editor*, ejecuta en este orden: `db/00_tablas_base.sql` → `db/seguridad_y_telegram.sql` → `db/zonas_riesgo_hoy.sql` → `db/rag_pgvector.sql` → `db/sismos_historicos.sql` → `db/memoria_chat.sql` → `db/pais_chat.sql` → `db/cuota_chat.sql` → `db/seguridad_vinculos.sql`. El primero crea las 20 zonas y las alertas; los demás añaden RLS, RAG, historial y memoria del bot.
 2. **Telegram**: crea un bot con `@BotFather` y guarda el token.
 3. **API en Render**: *New → Blueprint* sobre este repositorio (`render.yaml`). Carga las variables de `.env.example` (mínimo `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `GEMINI_API_KEY`).
 4. **Webhook del bot** (una vez), con un secreto que Telegram reenvía en cada llamada. Define `TELEGRAM_WEBHOOK_SECRET` en Render (letras, números, `_` y `-`) y registra: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<tu-servicio>.onrender.com/telegram-webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>`

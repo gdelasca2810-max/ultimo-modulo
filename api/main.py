@@ -23,11 +23,13 @@ try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan 
                               cargar_zonas, features_vivas, inbox, replicas_incremental)
     from . import bot_respuestas as br
     from . import bot_paises as bp
+    from . import cuotas as cu
 except ImportError:
     from features_t3 import (HISTORIA_GK_DIAS, TRAMO_HISTORIA_DIAS, UMBRAL_MAINSHOCK_GK, W96, Catalogo,
                              cargar_zonas, features_vivas, inbox, replicas_incremental)
     import bot_respuestas as br
     import bot_paises as bp
+    import cuotas as cu
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
 
@@ -1166,7 +1168,7 @@ PROMPT_BREVE = (
 
 
 def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, msg_id: int | None,
-                               pais_forzado: str | None = None):
+                               pais_forzado: str | None = None, remitente: str = ""):
     sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     memoria = leer_memoria(sb, chat_id)
 
@@ -1174,6 +1176,23 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         enviar_respuesta_tg(tg_token, chat_id, msg_id, texto_resp, botones)
         guardar_memoria(sb, chat_id, "usuario", texto_usuario, tipo)
         guardar_memoria(sb, chat_id, "bot", texto_resp, tipo)
+
+    cobrada = False
+
+    def cobrar() -> bool:
+        """Descuenta UNA pregunta con IA por mensaje (idempotente). False si ya no le quedan."""
+        nonlocal cobrada
+        if cobrada:
+            return True
+        cobrada = cu.consumir(sb, chat_id, remitente)
+        return cobrada
+
+    def sin_cupo() -> None:
+        texto_c, botones_c = cu.mensaje_sin_cupo(sb, chat_id)
+        responder(texto_c, "cuota", botones_c)
+
+    def con_nota(texto_resp: str) -> str:
+        return texto_resp + (cu.nota_restantes(sb, chat_id) if cobrada else "")
 
     texto = texto_usuario.strip()
     nombres = list(artefacto["tasas_zona"].keys())
@@ -1191,6 +1210,40 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         return
     elif cmd == "/zona":
         responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
+        return
+    elif cmd == "/cuota":
+        texto_c, botones_c = cu.mensaje_estado(sb, chat_id)
+        responder(texto_c, "cuota", botones_c)
+        return
+    elif cmd == "/pedirmas":
+        if cu.es_admin(chat_id):
+            responder("Eres administrador: no tienes límite de preguntas.", "cuota")
+            return
+        fila = cu.pedir_mas(sb, chat_id, remitente)
+        admin = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+        if fila["ya_pendiente"]:
+            responder("⏳ Tu solicitud ya está pendiente. Te aviso apenas la revisen.", "cuota")
+        elif not admin:
+            responder("Ahora mismo no puedo tramitar la solicitud. Inténtalo más tarde.", "cuota")
+        else:
+            texto_a, botones_a = cu.solicitud_para_admin(fila)
+            enviar_respuesta_tg(tg_token, admin, None, texto_a, botones_a)
+            responder("📩 Listo: le pedí al administrador que apruebe más preguntas. Te aviso en cuanto responda.", "cuota")
+        return
+    elif cmd == "/admin":  # botones de aprobación; solo el chat del administrador
+        if not cu.es_admin(chat_id):
+            return
+        decision, _, objetivo = arg.partition(" ")
+        fila = cu.resolver(sb, objetivo.strip(), decision == "ok")
+        if fila is None:
+            enviar_respuesta_tg(tg_token, chat_id, msg_id, "Esa solicitud ya estaba resuelta.", None)
+        elif decision == "ok":
+            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"✅ Aprobadas {cu.BLOQUE} preguntas más para {fila.get('nombre') or objetivo}.", None)
+            enviar_respuesta_tg(tg_token, objetivo.strip(), None, f"✅ ¡Aprobado! Te di {cu.BLOQUE} preguntas más con IA.", None)
+        else:
+            enviar_respuesta_tg(tg_token, chat_id, msg_id, f"❌ Rechazada la solicitud de {fila.get('nombre') or objetivo}.", None)
+            enviar_respuesta_tg(tg_token, objetivo.strip(), None,
+                                "Por ahora no pude darte más preguntas con IA. Lo demás sigue disponible: países, ciudades, últimos terremotos y qué hacer.", None)
         return
     elif cmd == "/detalle":  # botón «Ver detalle»: explicación en palabras simples, armada por código
         e = next((x for x in evaluar_zonas_db(sb) if x["zona"] == arg.strip()), None)
@@ -1224,8 +1277,9 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                       [[{"text": "Último terremoto", "callback_data": f"ult:{clave_pais}:1"},
                         {"text": "⏱️ Hace cuánto", "callback_data": f"hc:{clave_pais}"}]])
         return
-    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""), buscar_extra_web,
-                          lambda: evaluar_zonas_db(sb))
+    r_pais = bp.resolver(texto, pais_forzado or leer_pais(sb, chat_id), ultima.get("tipo", ""),
+                         lambda pregunta, evento: buscar_extra_web(pregunta, evento) if cobrar() else None,
+                         lambda: evaluar_zonas_db(sb))
     if r_pais:
         if r_pais["tipo"] in ("pais_ultimos", "pais_hace_cuanto"):
             msg_id = enviar_progreso_tg(tg_token, chat_id, "🌐 Consultando USGS...", msg_id=msg_id)
@@ -1245,6 +1299,9 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         return
 
     # 2) Sismos pasados y análisis retrospectivo (con memoria para «ese sismo», «¿y en Chile?»)
+    if (PALABRAS_HIST.search(texto) or PALABRAS_RETRO.search(texto) or es_seguimiento(texto, memoria)) and not cobrar():
+        sin_cupo()  # esta ruta usa IA
+        return
     filtros = extraer_filtros_historicos(texto, memoria)
     if filtros and filtros.get("retro"):
         msg_id = enviar_progreso_tg(tg_token, chat_id,
@@ -1254,10 +1311,10 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         except Exception as e:
             print(f"[retro] {type(e).__name__}: {e}", flush=True)
             resp = "⚠️ No pude reconstruir ese análisis ahora (USGS no respondió a tiempo). Inténtalo de nuevo en un minuto."
-        responder(resp, "retro")
+        responder(con_nota(resp), "retro")
         return
     if filtros:
-        responder(responder_historico(sb, texto, filtros, memoria), "historico")
+        responder(con_nota(responder_historico(sb, texto, filtros, memoria)), "historico")
         return
 
     # 3) Una zona concreta: 3 líneas con botón de detalle (o detalle completo si lo pide)
@@ -1278,6 +1335,9 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     # 4) Resto: respuesta breve con el LLM (o detalle completo si lo pide)
     if not (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("OPENAI_API_KEY", "").strip()):
         responder("Falta configurar OPENAI_API_KEY o GEMINI_API_KEY en Render.", "riesgo")
+        return
+    if not cobrar():
+        sin_cupo()
         return
     msg_id = enviar_progreso_tg(tg_token, chat_id, "🧠 Redactando la respuesta...", msg_id=msg_id)
     contexto_rag = recuperar_conocimiento(texto, sb)
@@ -1302,7 +1362,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
                      "o prueba con el nombre de un país o ciudad.")
     botones = ([[{"text": "Top de hoy", "callback_data": "top"}, {"text": "❓ Qué puedo preguntar", "callback_data": "ayuda"}]]
                if base is PROMPT_BREVE else None)
-    responder(respuesta, "riesgo", botones)
+    responder(con_nota(respuesta), "riesgo", botones)
 
 
 RAG_DIR = Path(__file__).resolve().parent.parent / "rag" / "conocimiento"
@@ -1500,6 +1560,13 @@ def _limite_chat(chat_id: str, ahora: float | None = None) -> str:
     return "ok"
 
 
+def _nombre_remitente(usuario: dict | None) -> str:
+    """«Nombre (@usuario)» tal como lo manda Telegram; sirve para que el admin sepa quién pide más preguntas."""
+    u = usuario or {}
+    nombre = " ".join(x for x in (u.get("first_name"), u.get("last_name")) if x).strip()
+    return (nombre + (f" (@{u['username']})" if u.get("username") else "")).strip()[:80]
+
+
 def _avisos_seguridad() -> None:
     faltan = [n for n in ("CRON_SECRET", "TELEGRAM_WEBHOOK_SECRET", "MCP_AUTH_TOKEN") if not os.getenv(n, "").strip()]
     if faltan:
@@ -1560,10 +1627,15 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks, request: R
             texto_cb = f"/hacecuanto {dato[3:]}"
         elif dato.startswith("seg:"):
             texto_cb = "/seguridad" + ("" if dato[4:] == "todo" else f" {dato[4:]}")
+        elif dato == "cuota:pedir":
+            texto_cb = "/pedirmas"
+        elif dato.startswith("adm:") and dato.count(":") == 2:  # aprobar/rechazar: solo lo atiende el chat del admin
+            texto_cb = "/admin " + dato[4:].replace(":", " ", 1)
         else:
             return {"ok": True}
         msg_id = enviar_progreso_tg(tg_token, chat_id, "⏳ Un momento...")
-        background_tasks.add_task(procesar_consulta_telegram, tg_token, chat_id, texto_cb, msg_id)
+        background_tasks.add_task(procesar_consulta_telegram, tg_token, chat_id, texto_cb, msg_id,
+                                  None, _nombre_remitente(cb.get("from")))
         return {"ok": True}
 
     message = update.get("message") or {}
@@ -1597,7 +1669,7 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks, request: R
     )
 
     background_tasks.add_task(
-        procesar_consulta_telegram, tg_token, chat_id, texto_usuario, msg_id
+        procesar_consulta_telegram, tg_token, chat_id, texto_usuario, msg_id, None, _nombre_remitente(message.get("from"))
     )
     return {"ok": True}
 

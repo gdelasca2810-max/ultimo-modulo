@@ -20,6 +20,11 @@
 - [ ] Probar con sesión iniciada y con alguna región en alerta (hoy todas salen ≈1,0×).
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 
+## Cupo de preguntas con IA (2026-12-02)
+- [ ] Ejecutar `db/cuota_chat.sql` en Supabase (sin la tabla el cupo vive en memoria y se reinicia con el servicio).
+- [ ] Probar en Telegram: gastar el cupo con otra cuenta, pulsar «Pedir 10 más» y aprobar desde el chat del admin.
+- [ ] Rotar la clave de OpenAI y ponerle límite de gasto mensual (el cupo limita a los usuarios, no el gasto total).
+
 ## Bot por país (2026-12-01)
 - [x] `db/pais_chat.sql` ejecutado, bot desplegado en Render y RAG re-ingestado (16 fragmentos); fragmento viejo «Preparación» borrado (2026-12-01).
 - [ ] Probar en Telegram tras el despliegue en Render: «¿cuál fue el último terremoto en mi país?», «los 3 últimos en Italia», «hace cuánto no hay un terremoto en Chile», «qué hacer antes, durante y después».

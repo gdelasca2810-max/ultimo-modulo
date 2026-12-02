@@ -1,0 +1,140 @@
+"""Cupo de preguntas con IA por chat de Telegram.
+
+Cada chat tiene 10 preguntas con IA en total (no se renuevan). Solo cuentan las que cuestan dinero (preguntas abiertas,
+sismos pasados y búsquedas de víctimas/daños); todo lo armado por código (riesgo de un país, último terremoto, qué hacer,
+menú) es gratis e ilimitado. Al agotarse, el usuario pide 10 más y el admin (chat TELEGRAM_CHAT_ID) las aprueba o rechaza
+con botones en su Telegram. El admin no tiene límite.
+
+Estado en la tabla `cuota_chat` (db/cuota_chat.sql). Si la tabla no existe o falla, se usa un respaldo en memoria
+(se pierde al reiniciar el servicio): el límite sigue funcionando, solo es menos duradero.
+"""
+import os
+from datetime import datetime, timezone
+
+INICIAL = int(os.getenv("CUOTA_INICIAL", "10"))
+BLOQUE = int(os.getenv("CUOTA_BLOQUE", "10"))
+AVISAR_CUANDO_QUEDEN = 3
+_MEM: dict = {}  # respaldo si la tabla no está disponible
+
+
+def es_admin(chat_id: str) -> bool:
+    admin = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    return bool(admin) and str(chat_id) == admin
+
+
+def _nueva(chat_id: str) -> dict:
+    return {"chat_id": str(chat_id), "usadas": 0, "concedidas": INICIAL, "solicitud_pendiente": False}
+
+
+def _leer(sb, chat_id: str) -> dict:
+    chat_id = str(chat_id)
+    try:
+        filas = sb.table("cuota_chat").select("*").eq("chat_id", chat_id).limit(1).execute().data
+        if not isinstance(filas, list):
+            raise TypeError("respuesta inesperada de cuota_chat")
+        if filas:
+            return filas[0]
+        fila = _nueva(chat_id)
+        sb.table("cuota_chat").insert(fila).execute()
+        return fila
+    except Exception as e:
+        print(f"[cuota] tabla no disponible ({type(e).__name__}): uso respaldo en memoria", flush=True)
+        return _MEM.setdefault(chat_id, _nueva(chat_id))
+
+
+def _guardar(sb, fila: dict, cambios: dict) -> None:
+    fila.update(cambios)
+    if fila["chat_id"] in _MEM and _MEM[fila["chat_id"]] is fila:
+        return  # ya está en el respaldo en memoria
+    try:
+        sb.table("cuota_chat").update({**cambios, "actualizado": datetime.now(timezone.utc).isoformat()}) \
+            .eq("chat_id", fila["chat_id"]).execute()
+    except Exception as e:
+        print(f"[cuota] no pude guardar ({type(e).__name__}): respaldo en memoria", flush=True)
+        _MEM[fila["chat_id"]] = fila
+
+
+def consumir(sb, chat_id: str, nombre: str = "") -> bool:
+    """True si el chat puede hacer una pregunta con IA (y la descuenta)."""
+    if es_admin(chat_id):
+        return True
+    fila = _leer(sb, chat_id)
+    if int(fila["usadas"]) >= int(fila["concedidas"]):
+        return False
+    cambios = {"usadas": int(fila["usadas"]) + 1}
+    if nombre and nombre != fila.get("nombre"):
+        cambios["nombre"] = nombre
+    _guardar(sb, fila, cambios)
+    return True
+
+
+def restantes(sb, chat_id: str):
+    """Preguntas con IA que le quedan (None = ilimitadas)."""
+    if es_admin(chat_id):
+        return None
+    fila = _leer(sb, chat_id)
+    return max(0, int(fila["concedidas"]) - int(fila["usadas"]))
+
+
+def pedir_mas(sb, chat_id: str, nombre: str = "") -> dict:
+    """Marca la solicitud. Devuelve la fila y `ya_pendiente` (True si ya había una sin resolver)."""
+    fila = _leer(sb, chat_id)
+    if fila.get("solicitud_pendiente"):
+        return {**fila, "ya_pendiente": True}
+    cambios = {"solicitud_pendiente": True, "solicitado_en": datetime.now(timezone.utc).isoformat()}
+    if nombre:
+        cambios["nombre"] = nombre
+    _guardar(sb, fila, cambios)
+    return {**fila, "ya_pendiente": False}
+
+
+def resolver(sb, chat_id: str, aprobar: bool):
+    """Aprueba (+BLOQUE) o rechaza la solicitud. None si no había ninguna pendiente (p. ej. botón repetido)."""
+    fila = _leer(sb, chat_id)
+    if not fila.get("solicitud_pendiente"):
+        return None
+    cambios = {"solicitud_pendiente": False}
+    if aprobar:
+        cambios["concedidas"] = int(fila["concedidas"]) + BLOQUE
+    _guardar(sb, fila, cambios)
+    return fila
+
+
+# ── Mensajes ────────────────────────────────────────────────────────────────────────────────────
+
+def mensaje_sin_cupo(sb, chat_id: str):
+    fila = _leer(sb, chat_id)
+    if fila.get("solicitud_pendiente"):
+        return ("⏳ Ya usaste tus preguntas con IA y tu solicitud de más está pendiente: te aviso apenas la revisen.\n"
+                "Mientras tanto, lo demás sigue funcionando: escribe un país o ciudad, «último terremoto en…» o /seguridad."), None
+    return (f"🔒 Ya usaste tus {fila['concedidas']} preguntas con IA.\n"
+            "Lo demás sigue siendo gratis y sin límite: cómo está un país o ciudad, el último terremoto, qué hacer ante un sismo.\n"
+            f"¿Quieres {BLOQUE} preguntas más? Se lo pido al administrador."), \
+        [[{"text": f"Pedir {BLOQUE} más", "callback_data": "cuota:pedir"}]]
+
+
+def mensaje_estado(sb, chat_id: str):
+    n = restantes(sb, chat_id)
+    if n is None:
+        return "♾️ Eres administrador: preguntas con IA ilimitadas.", None
+    fila = _leer(sb, chat_id)
+    texto = f"💬 Te quedan <b>{n}</b> de {fila['concedidas']} preguntas con IA. Lo demás (países, ciudades, últimos terremotos, qué hacer) es gratis e ilimitado."
+    return texto, ([[{"text": f"Pedir {BLOQUE} más", "callback_data": "cuota:pedir"}]] if n <= AVISAR_CUANDO_QUEDEN else None)
+
+
+def nota_restantes(sb, chat_id: str) -> str:
+    """Pie para las respuestas con IA cuando quedan pocas."""
+    n = restantes(sb, chat_id)
+    if n is None or n > AVISAR_CUANDO_QUEDEN:
+        return ""
+    return f"\n\n💬 Te quedan {n} pregunta(s) con IA." if n else "\n\n🔒 Esta fue tu última pregunta con IA."
+
+
+def solicitud_para_admin(fila: dict):
+    quien = fila.get("nombre") or "un usuario"
+    texto = (f"📩 <b>Solicitud de {BLOQUE} preguntas más</b>\n"
+             f"Usuario: {quien}\nChat: <code>{fila['chat_id']}</code>\n"
+             f"Usó {fila['usadas']} de {fila['concedidas']} preguntas con IA.")
+    botones = [[{"text": f"✅ Aprobar +{BLOQUE}", "callback_data": f"adm:ok:{fila['chat_id']}"},
+                {"text": "❌ Rechazar", "callback_data": f"adm:no:{fila['chat_id']}"}]]
+    return texto, botones

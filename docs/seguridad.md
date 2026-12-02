@@ -10,6 +10,7 @@
 | Lanzar `/vigilar`, `/historial/cargar` o `/rag/ingestar` sin permiso | Con `CRON_SECRET` definido exigen `?key=`; comparación en tiempo constante | `api/main.py` (`_exigir_clave_cron`) |
 | Mensajes falsos al webhook de Telegram | Con `TELEGRAM_WEBHOOK_SECRET` definido se exige la cabecera `X-Telegram-Bot-Api-Secret-Token` (403 si no coincide) | `api/main.py` (`_firma_webhook_valida`) |
 | Gastar créditos de IA o inundar el bot | Límite por chat: 15 mensajes/min y 120/h (configurable); avisa una sola vez | `api/main.py` (`_limite_chat`) |
+| Gasto en IA por usuario | Cupo de 10 preguntas con IA por chat (solo cuentan las que usan IA; lo demás es gratis). Al agotarlo el usuario pide 10 más y el admin (`TELEGRAM_CHAT_ID`) aprueba o rechaza con botones en su Telegram; el admin no tiene límite; `/olvidar` no reinicia el cupo | `api/cuotas.py`, `db/cuota_chat.sql` |
 | MCP remoto | Token Bearer (`MCP_AUTH_TOKEN`); sin token responde 401 | `api/main.py` |
 | `/alertas/confirmar` | Valida la sesión de Supabase; el texto sale de la base, no del cliente | `api/main.py` |
 | Clic-jacking, sniffing, fuga de referer | Cabeceras en Vercel | `vercel.json` |
@@ -21,7 +22,7 @@ Sin `CRON_SECRET` o `TELEGRAM_WEBHOOK_SECRET` el servidor arranca igual pero esc
 1. Render: definir `CRON_SECRET`, `TELEGRAM_WEBHOOK_SECRET` y `MCP_AUTH_TOKEN` (valores largos y aleatorios, p. ej. `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 2. cron-job.org: añadir `?key=<CRON_SECRET>` a la URL de `/vigilar`.
 3. Telegram: volver a registrar el webhook con `secret_token` (README, paso 4) y comprobar con `getWebhookInfo`.
-4. Supabase: ejecutar `db/seguridad_vinculos.sql`.
+4. Supabase: ejecutar `db/seguridad_vinculos.sql` y `db/cuota_chat.sql` (sin esta última el cupo funciona, pero se reinicia con el servicio).
 5. Rotar cualquier clave que se haya pegado en un chat o documento, y poner límite de gasto mensual en OpenAI.
 6. Vercel: `npx vercel --prod` para publicar las cabeceras nuevas.
 7. Supabase > Authentication: confirmación de correo, límites de registro y, si hay muchos usuarios, CAPTCHA.

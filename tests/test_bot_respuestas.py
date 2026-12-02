@@ -100,6 +100,9 @@ FILAS = [
 
 
 class Enrutado(unittest.TestCase):
+    def setUp(self):
+        main.cu._MEM.clear()  # el cupo de preguntas con IA no debe filtrarse entre pruebas
+
     def _preguntar(self, texto):
         enviados = []
         with mock.patch.object(main, "create_client", return_value=FakeSB(FILAS)), \

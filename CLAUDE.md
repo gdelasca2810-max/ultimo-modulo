@@ -12,6 +12,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 - Web: pestaña «Tablero» junto al mapa real (`public/index.html`): regiones como territorios con ficha «veces lo normal», zoom por continente (Mundo/América/Asia/Oceanía), panel de detalle; usa los mismos datos de `zonas_sismicas`. Posiciones y conexiones ilustrativas (`TAB_TERR`).
 - Bot de Telegram (`api/bot_respuestas.py`): ranking «ahora» por multiplicador (no por probabilidad absoluta), ficha de zona de 3 líneas, botones en línea y comandos `/riesgo /zona /zonas /ayuda`; respuestas frecuentes sin LLM. Memoria por chat (`memoria_chat`, SQL en `db/memoria_chat.sql`, `/olvidar` la borra) y análisis retrospectivo de las 96 h previas a un sismo pasado (USGS, ~30 s).
 - Bot por país (`api/bot_paises.py`, `config/paises.json`): «último(s) terremoto(s) en X», «hace cuánto no hay uno», `/seguridad` (antes/durante/después) y `/pais` («mi país» en `pais_chat`, SQL `db/pais_chat.sql`); USGS en vivo, sin LLM; «terremoto» = umbral por país (editable en el JSON), «sismo» = M4,5+.
+- Cupo del bot (`api/cuotas.py`, SQL `db/cuota_chat.sql`): 10 preguntas con IA por chat, no se renuevan; solo cuentan las que usan IA (abiertas, sismos pasados, víctimas/daños). Al agotarlas el usuario pide 10 más y el admin (`TELEGRAM_CHAT_ID`) las aprueba con botones; el admin es ilimitado. Sin la tabla usa respaldo en memoria.
 - No commitear `.github/workflows/vigilancia_sismica.yml` (GitHub rechaza el push).
 
 ## Mapa de documentos (leer bajo demanda con `@`)
