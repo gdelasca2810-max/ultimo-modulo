@@ -112,6 +112,17 @@ class RetencionYMinimizacion(unittest.TestCase):
             self.assertIsNone(cu._MEM["1"]["nombre"])
 
 
+class RetencionDelCupo(unittest.TestCase):
+    def test_se_purgan_los_contadores_inactivos_en_cada_uso(self):
+        cu._MEM.clear()
+        sb = sb_espia()
+        with mock.patch.dict(os.environ, {"TELEGRAM_CHAT_ID": "999"}):
+            cu.consumir(sb, "1")
+        borrados = [c for c in sb.llamadas if c[0] == "cuota_chat" and c[1] == "delete"]
+        self.assertEqual(len(borrados), 1)
+        self.assertEqual(cu.RETENCION_DIAS, 365)
+
+
 class EliminarCuenta(unittest.TestCase):
     def _post(self, vinculos, token="bueno", falla_borrado=False):
         sb = sb_espia()

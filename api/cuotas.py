@@ -10,11 +10,12 @@ Estado en la tabla `cuota_chat` (db/cuota_chat.sql). Si la tabla no existe o fal
 """
 import html
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 INICIAL = int(os.getenv("CUOTA_INICIAL", "10"))
 BLOQUE = int(os.getenv("CUOTA_BLOQUE", "10"))
 AVISAR_CUANDO_QUEDEN = 3
+RETENCION_DIAS = 365  # el contador de un chat inactivo se borra pasado este tiempo
 _MEM: dict = {}  # respaldo si la tabla no está disponible
 
 
@@ -63,7 +64,17 @@ def consumir(sb, chat_id: str, nombre: str = "") -> bool:
     if int(fila["usadas"]) >= int(fila["concedidas"]):
         return False
     _guardar(sb, fila, {"usadas": int(fila["usadas"]) + 1})  # el nombre NO se guarda aquí: solo al pedir más (minimización)
+    _purgar_inactivos(sb)
     return True
+
+
+def _purgar_inactivos(sb) -> None:
+    """Retención acotada: se borran los contadores de chats sin actividad en RETENCION_DIAS (12 meses)."""
+    try:
+        limite = (datetime.now(timezone.utc) - timedelta(days=RETENCION_DIAS)).isoformat()
+        sb.table("cuota_chat").delete().lt("actualizado", limite).execute()
+    except Exception:
+        pass  # sin tabla (respaldo en memoria) no hay nada que purgar
 
 
 def devolver(sb, chat_id: str) -> None:

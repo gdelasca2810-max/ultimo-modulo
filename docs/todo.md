@@ -24,7 +24,7 @@
 - [ ] `npx vercel --prod` para publicar `privacidad.html`, `terminos.html`, el cuadro de aceptación y «Eliminar mi cuenta».
 - [ ] Probar en la web: crear cuenta sin marcar la casilla (debe pedirla) y marcándola; «Eliminar mi cuenta» con una cuenta de prueba.
 - [ ] Probar en Telegram: `/privacidad`, `/borrarmisdatos` (con Cancelar y con Sí, borrar).
-- [ ] Decidir: activar facturación en Gemini (el aviso advierte que el plan gratuito puede usar los datos).
+- [x] Gemini: decidido no activar facturación mientras sea proyecto de clase (el aviso lo advierte). **Reabrir si pasa a proyecto real:** activar facturación en Gemini y revisar OpenAI.
 
 ## Cupo de preguntas con IA (2026-12-02)
 - [ ] Ejecutar `db/cuota_chat.sql` en Supabase (sin la tabla el cupo vive en memoria y se reinicia con el servicio).

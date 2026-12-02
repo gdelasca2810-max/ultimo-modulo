@@ -11,14 +11,16 @@ Texto público: [`public/privacidad.html`](../public/privacidad.html) y [`public
 | ID de chat y código de vinculación | `vinculos_telegram` | Enviar avisos al Telegram | Contrato | Hasta eliminar la cuenta o `/borrarmisdatos` |
 | Mensajes del usuario y respuestas del bot | `memoria_chat` | Entender seguimientos («¿y en Chile?») | Consentimiento | **7 días** (borrado automático en cada escritura) |
 | País elegido | `pais_chat` | «Mi país» | Contrato | Hasta cambiarlo o borrar datos |
-| Contador de preguntas con IA; nombre y @usuario solo mientras hay una solicitud pendiente | `cuota_chat` | Evitar abusos / coste | Interés legítimo | Contador: se conserva a propósito; nombre: se borra al resolver o al pedir el borrado |
+| Contador de preguntas con IA; nombre y @usuario solo mientras hay una solicitud pendiente | `cuota_chat` | Evitar abusos / coste | Interés legítimo | Contador: se conserva a propósito pero máximo 12 meses sin actividad (`RETENCION_DIAS`, borrado automático); nombre: se borra al resolver o al pedir el borrado |
 | IP y registros técnicos | Render, Vercel, Supabase | Seguridad | Interés legítimo | Según cada proveedor |
 
 ## Encargados y transferencias
 
 Supabase (UE), Render, Vercel, Telegram, OpenAI, Google (Gemini). Al cargar la web: Google Fonts, cdnjs, jsDelivr y Esri ven la IP del visitante. A OpenAI/Gemini solo se envía el texto de la pregunta, extractos recientes de la conversación (máx. 600 caracteres por turno, 8 turnos) y datos públicos de sismos; nunca claves ni correos.
 
-**Decisión pendiente:** Gemini en plan gratuito puede usar los datos para mejorar productos de Google. El aviso lo advierte; si el servicio crece, activar facturación en Gemini y revisar los términos de API de OpenAI.
+**Decisión tomada (2026-12-02):** al ser un proyecto de clase no se activa facturación en Gemini; el aviso advierte que el plan gratuito puede usar los datos para mejorar productos de Google. **Si el proyecto pasa a ser real:** activar facturación en Gemini (o cambiar de proveedor), revisar los términos de la API de OpenAI y reevaluar la base legal.
+
+**Cupo tras el borrado (decisión tomada):** se conserva solo el identificador de chat y los contadores (interés legítimo: evitar abusos y coste), informado en el aviso, y se elimina tras 12 meses sin actividad. Sin nombre ni mensajes.
 
 ## Cómo se atienden los derechos
 

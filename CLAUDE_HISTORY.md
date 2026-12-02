@@ -137,3 +137,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Privacidad
 - Aviso de privacidad y términos (`public/*.html`, responsable Giancarlo De Las Casas, España, proyecto académico), casilla de aceptación al registrarse (guarda `acepta_aviso`/`version_aviso`), retención de conversaciones a 7 días, `/privacidad`, `/borrarmisdatos` con confirmación (borra conversaciones, país, vínculo y nombre del cupo; conserva el contador), `POST /cuenta/eliminar` (borra la cuenta y los datos del chat) y minimización del nombre en el cupo. `docs/privacidad.md`, `tests/test_privacidad.py`.
+
+## 2026-12-02 — Decisiones de privacidad
+- Cupo tras el borrado: se conserva solo el identificador de chat y los contadores (interés legítimo, informado), con borrado automático a los 12 meses sin actividad (`RETENCION_DIAS`). Gemini: sin facturación mientras sea proyecto de clase; reabrir si pasa a proyecto real.
