@@ -149,3 +149,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — CAPTCHA (código de la web)
 - Integrado Cloudflare Turnstile en el formulario de acceso (`TURNSTILE_SITE_KEY`, vacío = desactivado): bloquea registro e inicio de sesión sin token, envía `captchaToken` a Supabase y reinicia el widget tras cada intento. Probado en navegador real con la clave de pruebas de Cloudflare. Falta crear el widget, pegar la Site key, desplegar y activarlo en Supabase (`docs/seguridad.md`).
+
+## 2026-12-02 — Turnstile con la Site key real
+- Pegada la Site key pública de Cloudflare Turnstile en `public/index.html` y subida `VERSION_AVISO` a `2026-12-02.2` (el aviso ya menciona Turnstile; todos los usuarios deben aceptarlo de nuevo una vez). Falta: desplegar la web y activar CAPTCHA en Supabase con la Secret key.

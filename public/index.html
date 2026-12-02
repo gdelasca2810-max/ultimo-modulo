@@ -1335,7 +1335,7 @@ function irARegiones(e) {
   abrirSeccion('regiones');
 }
 
-const VERSION_AVISO = '2026-12-02';  /* súbela cuando cambie el texto del aviso: todos tendrán que aceptarlo de nuevo */
+const VERSION_AVISO = '2026-12-02.2';  /* súbela cuando cambie el texto del aviso: todos tendrán que aceptarlo de nuevo */
 
 function exigirAceptacion(user) {
   /* Quien se registró antes de existir el aviso (o con una versión anterior) debe aceptarlo una vez antes de seguir */
@@ -1365,7 +1365,7 @@ async function rechazarAviso() {
    Solo se activa si TURNSTILE_SITE_KEY tiene valor. Orden para activarlo sin romper el acceso:
    1) crear el widget en Cloudflare y pegar aquí la «site key» (pública), 2) desplegar la web,
    3) activar CAPTCHA en Supabase > Authentication > Attack Protection con la «secret key». */
-let TURNSTILE_SITE_KEY = '';
+let TURNSTILE_SITE_KEY = '0x4AAAAAAGdB6C1UahtgIrBl';  /* clave PÚBLICA de Cloudflare Turnstile (la secreta va solo en Supabase) */
 let captchaToken = null, captchaWidget = null;
 
 function iniciarCaptcha() {
