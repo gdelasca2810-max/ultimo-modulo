@@ -62,10 +62,7 @@ def consumir(sb, chat_id: str, nombre: str = "") -> bool:
     fila = _leer(sb, chat_id)
     if int(fila["usadas"]) >= int(fila["concedidas"]):
         return False
-    cambios = {"usadas": int(fila["usadas"]) + 1}
-    if nombre and nombre != fila.get("nombre"):
-        cambios["nombre"] = nombre
-    _guardar(sb, fila, cambios)
+    _guardar(sb, fila, {"usadas": int(fila["usadas"]) + 1})  # el nombre NO se guarda aquí: solo al pedir más (minimización)
     return True
 
 
@@ -103,11 +100,12 @@ def resolver(sb, chat_id: str, aprobar: bool):
     fila = _leer(sb, chat_id)
     if not fila.get("solicitud_pendiente"):
         return None
-    cambios = {"solicitud_pendiente": False}
+    previa = dict(fila)
+    cambios = {"solicitud_pendiente": False, "nombre": None}  # el nombre ya no hace falta: se borra al resolver
     if aprobar:
         cambios["concedidas"] = int(fila["concedidas"]) + BLOQUE
     _guardar(sb, fila, cambios)
-    return fila
+    return previa
 
 
 # ── Mensajes ────────────────────────────────────────────────────────────────────────────────────

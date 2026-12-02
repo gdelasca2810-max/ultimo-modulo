@@ -119,6 +119,8 @@ Despliegue en detalle: [`docs/deploy/render.md`](docs/deploy/render.md) y [`docs
 
 Secretos solo en variables de entorno (nunca en el repositorio), RLS en todas las tablas de Supabase, firma del webhook de Telegram, clave en los endpoints de mantenimiento, token en el MCP y límite de mensajes por chat. Modelo de amenazas, estado y pasos de endurecimiento: [`docs/seguridad.md`](docs/seguridad.md).
 
+**Privacidad:** aviso de privacidad y términos públicos en la web (`public/privacidad.html`, `public/terminos.html`), consentimiento al registrarse, retención de conversaciones de 7 días y borrado de datos desde el bot (`/borrarmisdatos`) y desde la web («Eliminar mi cuenta»). Detalle interno: [`docs/privacidad.md`](docs/privacidad.md).
+
 ## Reproducir los datos y el modelo
 
 Los CSV no están en el repositorio (pesan decenas de MB), pero **se regeneran de cero con USGS** (sin claves): descarga del catálogo → reconstrucción del dataset por zona y día → entrenamiento. El dataset reconstruido reproduce al 99,9 % el original. Pasos y comprobaciones en [`docs/reproducir_datos_y_modelo.md`](docs/reproducir_datos_y_modelo.md).

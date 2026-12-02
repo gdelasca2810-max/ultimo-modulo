@@ -11,4 +11,4 @@ create table if not exists public.memoria_chat (
 );
 create index if not exists memoria_chat_chat_creado on public.memoria_chat (chat_id, creado desc);
 alter table public.memoria_chat enable row level security;
--- La API borra automáticamente lo de más de 30 días; el usuario puede borrar lo suyo con /olvidar en el bot.
+-- La API borra automáticamente lo de más de 7 días (retención indicada en el aviso de privacidad); el usuario puede borrar lo suyo con /olvidar en el bot.

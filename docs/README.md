@@ -25,5 +25,7 @@ Empieza por el [`README.md`](../README.md) de la raíz (qué es, arquitectura, c
 - [`deploy/vercel.md`](deploy/vercel.md) — web
 
 ## Gestión del proyecto
+- [`seguridad.md`](seguridad.md) — protecciones, modelo de amenazas e inyección de prompt
+- [`privacidad.md`](privacidad.md) — inventario de datos, derechos de los usuarios y plan ante brechas
 - [`todo.md`](todo.md) — pendientes y estado
 - `claude/` — reglas de trabajo con el asistente de IA (Claude Code); no hacen falta para ejecutar el proyecto

@@ -134,3 +134,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Auditoría completa e inyección de prompt
 - Re-escaneo: sin claves en archivos ni historial; endpoints sensibles responden 401/403; `pip-audit` sobre las dependencias que Render instalaría: sin vulnerabilidades conocidas. Nuevo `api/saneo.py`: datos delimitados + regla anti-inyección en todos los prompts, salida del modelo saneada (sin enlaces ajenos ni HTML raro), `lugar` del filtro solo letras, nombre del usuario escapado en el aviso al admin. El cupo se reembolsa si la IA falla. `tests/test_inyeccion.py` (12 pruebas).
+
+## 2026-12-02 — Privacidad
+- Aviso de privacidad y términos (`public/*.html`, responsable Giancarlo De Las Casas, España, proyecto académico), casilla de aceptación al registrarse (guarda `acepta_aviso`/`version_aviso`), retención de conversaciones a 7 días, `/privacidad`, `/borrarmisdatos` con confirmación (borra conversaciones, país, vínculo y nombre del cupo; conserva el contador), `POST /cuenta/eliminar` (borra la cuenta y los datos del chat) y minimización del nombre en el cupo. `docs/privacidad.md`, `tests/test_privacidad.py`.

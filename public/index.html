@@ -370,6 +370,10 @@ th[aria-sort="descending"] .arr { transform: rotate(180deg); }
   .kb-tab { min-height: 56px; }
 }
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26px 16px 40px; }
+footer a { color: inherit; text-decoration: underline; }
+.consent { display: flex; gap: 8px; align-items: flex-start; font-size: .8rem; line-height: 1.4; opacity: .9; }
+.consent input { margin-top: 3px; flex: none; }
+.consent a { color: inherit; text-decoration: underline; }
 
 /* ---------- Animaciones de entrada ---------- */
 .rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
@@ -447,6 +451,7 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26p
           <form class="stack" style="margin-top:10px;" onsubmit="event.preventDefault(); iniciarSesion();">
             <div class="field"><label for="email">Correo electrónico</label><input type="email" id="email" placeholder="tu@email.com" autocomplete="email" required></div>
             <div class="field"><label for="password">Contraseña (mín. 6 caracteres)</label><input type="password" id="password" placeholder="••••••" autocomplete="current-password" required></div>
+            <label class="consent"><input type="checkbox" id="acepto"> <span>Para crear una cuenta: he leído el <a href="/privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a> y los <a href="/terminos.html" target="_blank" rel="noopener">términos</a>, y tengo 14 años o más.</span></label>
             <div style="display:flex; gap:8px;">
               <button type="submit" class="btn" style="flex:1; justify-content:center;">Entrar</button>
               <button type="button" class="btn secondary" style="flex:1; justify-content:center;" onclick="registrarse()">Crear cuenta</button>
@@ -680,7 +685,7 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 26p
   
 </main>
 
-<footer>Datos: USGS · Modelo propio de IA · Es una estimación estadística, no un pronóstico. Ante un sismo real, sigue las indicaciones de protección civil.<br>Mapa base © Esri, HERE, Garmin, OpenStreetMap contributors</footer>
+<footer>Datos: USGS · Modelo propio de IA · Es una estimación estadística, no un pronóstico. Ante un sismo real, sigue las indicaciones de protección civil.<br>Mapa base © Esri, HERE, Garmin, OpenStreetMap contributors<br><a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a><span id="fila-cuenta" hidden> · <a href="#" onclick="eliminarCuenta(event)">Eliminar mi cuenta</a></span></footer>
 
 <script>
 const SUPABASE_URL = 'https://mknmzuvagniweqlljund.supabase.co';
@@ -1272,6 +1277,7 @@ async function actualizarUIUsuario() {
   oc('item-alertas', !user);
   oc('kpis', !!user);            /* los 4 indicadores pasan a la banda de la cabecera */
   oc('kpi-band', !user);
+  oc('fila-cuenta', !user);
   ver('auth-status', !user, 'inline-block');
   ver('cta-bot', !!user, 'inline-flex');
   document.querySelector('.hero').classList.toggle('logged', !!user);
@@ -1307,10 +1313,33 @@ function irARegiones(e) {
 }
 
 async function registrarse() {
+  const msg = document.getElementById('auth-msg');
+  if (!document.getElementById('acepto').checked) {
+    msg.textContent = 'Para crear la cuenta, marca que has leído el aviso de privacidad y los términos.';
+    return;
+  }
   const email = document.getElementById('email').value;
   const password = document.getElementById('password').value;
-  const { error } = await db.auth.signUp({ email, password });
-  document.getElementById('auth-msg').textContent = error ? error.message : 'Cuenta creada correctamente. Ya puedes pulsar Entrar.';
+  /* se guarda cuándo y qué versión del aviso aceptó (prueba del consentimiento) */
+  const { error } = await db.auth.signUp({ email, password, options: { data: { acepta_aviso: new Date().toISOString(), version_aviso: '2026-12-02' } } });
+  msg.textContent = error ? error.message : 'Cuenta creada correctamente. Ya puedes pulsar Entrar.';
+}
+
+async function eliminarCuenta(e) {
+  e.preventDefault();
+  if (!confirm('¿Eliminar tu cuenta y todos tus datos (alertas, vínculo con Telegram e historial del bot)? Esta acción no se puede deshacer.')) return;
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) return;
+    const r = await fetch(API + '/cuenta/eliminar', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token } });
+    if (!r.ok) throw new Error('http ' + r.status);
+  } catch (err) {
+    alert('No pudimos eliminar tu cuenta ahora. Inténtalo de nuevo en un minuto o escribe a Giancarlo_2810@hotmail.com.');
+    return;
+  }
+  await db.auth.signOut();
+  actualizarUIUsuario();
+  alert('Tu cuenta y tus datos se eliminaron.');
 }
 
 async function iniciarSesion() {

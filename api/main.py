@@ -842,7 +842,7 @@ PALABRAS_RETRO = re.compile(
 )
 
 MEMORIA_TURNOS = 8
-MEMORIA_DIAS = 30
+MEMORIA_DIAS = 7  # retención de conversaciones (el aviso de privacidad dice 7 días)
 
 
 def leer_memoria(sb, chat_id: str) -> list:
@@ -891,6 +891,22 @@ def olvidar_memoria(sb, chat_id: str) -> bool:
         return True
     except Exception:
         return False
+
+
+def borrar_datos_chat(sb, chat_id: str) -> None:
+    """Derecho de supresión desde el bot: conversaciones, país, enlace con la cuenta web y nombre guardado en el cupo.
+    El cupo (identificador de chat y contadores) se conserva a propósito: si no, borrar los datos reiniciaría las preguntas."""
+    for tabla, accion in (("memoria_chat", lambda t: t.delete().eq("chat_id", chat_id)),
+                          ("pais_chat", lambda t: t.delete().eq("chat_id", chat_id)),
+                          ("vinculos_telegram", lambda t: t.update({"chat_id": None}).eq("chat_id", chat_id)),
+                          ("cuota_chat", lambda t: t.update({"nombre": None, "solicitud_pendiente": False}).eq("chat_id", chat_id))):
+        try:
+            accion(sb.table(tabla)).execute()
+        except Exception as e:
+            print(f"[privacidad] {tabla}: {type(e).__name__}", flush=True)
+    fila_mem = cu._MEM.get(str(chat_id))  # respaldo en memoria (si la tabla no existe)
+    if fila_mem:
+        fila_mem["nombre"], fila_mem["solicitud_pendiente"] = None, False
 
 
 def bloque_memoria(memoria: list) -> str:
@@ -1234,6 +1250,31 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     elif cmd == "/zona":
         responder("Dime la zona: por ejemplo <b>/zona Chile</b>. Con /zonas ves la lista.", "ayuda")
         return
+    elif cmd == "/privacidad":
+        responder(("🔒 <b>Tu privacidad</b>\n"
+                   "Guardo lo mínimo: tus mensajes al bot se borran solos a los <b>7 días</b>, y el texto de tus preguntas con IA "
+                   "puede enviarse a OpenAI o Google para redactar la respuesta (evita escribir datos personales). "
+                   "No vendo datos ni hago publicidad. Eres mayor de 14 años al usar el bot.\n\n"
+                   "📄 <a href=\"https://ultimo-modulo.vercel.app/privacidad.html\">Aviso de privacidad</a> · "
+                   "<a href=\"https://ultimo-modulo.vercel.app/terminos.html\">Términos de uso</a>\n"
+                   "✉️ Contacto: Giancarlo_2810@hotmail.com\n\n"
+                   "Con /borrarmisdatos borro lo que guardo de ti."), "privacidad")
+        return
+    elif cmd == "/cancelar":
+        responder("Listo, no borré nada.", "privacidad")
+        return
+    elif cmd == "/borrarmisdatos":
+        if arg.strip().lower() != "confirmar":
+            responder("🧹 <b>¿Borro tus datos?</b>\nElimino tu historial de conversación, tu país guardado, el enlace de este chat con tu "
+                      "cuenta web y tu nombre del cupo. Tu cuenta web, si la tienes, se elimina desde la web («Eliminar mi cuenta»). "
+                      "El contador de preguntas con IA se conserva para evitar abusos.", "privacidad",
+                      [[{"text": "Sí, borrar", "callback_data": "priv:borrar"}, {"text": "Cancelar", "callback_data": "priv:no"}]])
+            return
+        borrar_datos_chat(sb, chat_id)
+        # no se usa responder(): guardaría de nuevo esta conversación justo después de borrarla
+        enviar_respuesta_tg(tg_token, chat_id, msg_id, "🧹 Listo: borré tu historial, tu país y el enlace de este chat con tu cuenta web. "
+                            "Si quieres eliminar también tu cuenta web, hazlo desde la web (pie de página, «Eliminar mi cuenta»).", None)
+        return
     elif cmd == "/cuota":
         texto_c, botones_c = cu.mensaje_estado(sb, chat_id)
         responder(texto_c, "cuota", botones_c)
@@ -1480,7 +1521,8 @@ def vincular_telegram(tg_token: str, chat_id: str, codigo: str) -> None:
                  "Te cuento cómo está la actividad sísmica en tu país o ciudad, cuál fue el último terremoto y qué hacer ante un sismo. "
                  "No predigo cuándo ocurrirá uno (nadie puede): te digo si la actividad está dentro de lo normal.\n\n"
                  "👇 Empieza por aquí, o escríbeme un país o una ciudad (por ejemplo «Madrid» o «Lima»).\n"
-                 "🔔 Si quieres recibir alertas, vincula este chat desde la web: https://ultimo-modulo.vercel.app")
+                 "🔔 Si quieres recibir alertas, vincula este chat desde la web: https://ultimo-modulo.vercel.app\n\n"
+                 "🔒 Al usar el bot aceptas el aviso de privacidad y los términos (ver /privacidad). Eliges tú: /borrarmisdatos borra lo que guardo de ti.")
     botones = [[{"text": "📍 Elegir mi país", "callback_data": "paismenu"}],
                [{"text": "🛟 Qué hacer ante un sismo", "callback_data": "seg:todo"},
                 {"text": "📊 Cómo está el mundo", "callback_data": "top"}]]
@@ -1544,6 +1586,32 @@ def confirmar_alerta(body: ConfirmarAlerta, request: Request):
                       json={"chat_id": chat_id, "text": texto, "parse_mode": "HTML",
                             **({"reply_markup": {"inline_keyboard": botones}} if botones else {})})
     return {"enviado": bool(r.ok), "motivo": "" if r.ok else "telegram"}
+
+
+@app.post("/cuenta/eliminar")
+def eliminar_cuenta(request: Request):
+    """Derecho de supresión desde la web: borra la cuenta (y por cascada alertas y vínculo con Telegram) y los datos del
+    chat vinculado (conversaciones, país, nombre en el cupo). Se identifica con la sesión de Supabase del propio usuario."""
+    token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Falta la sesión")
+    sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    try:
+        user = sb.auth.get_user(token).user
+    except Exception:
+        raise HTTPException(status_code=401, detail="Sesión no válida")
+    if not user:
+        raise HTTPException(status_code=401, detail="Sesión no válida")
+    filas = sb.table("vinculos_telegram").select("chat_id").eq("user_id", user.id).execute().data or []
+    chat_id = filas[0].get("chat_id") if filas else None
+    if chat_id:
+        borrar_datos_chat(sb, chat_id)
+    try:
+        sb.auth.admin.delete_user(user.id)  # ON DELETE CASCADE elimina alertas_usuario y vinculos_telegram
+    except Exception as e:
+        print(f"[privacidad] no pude eliminar la cuenta: {type(e).__name__}", flush=True)
+        raise HTTPException(status_code=500, detail="No se pudo eliminar la cuenta")
+    return {"eliminada": True}
 
 
 @app.get("/bot-info")
@@ -1657,6 +1725,10 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks, request: R
             texto_cb = "/seguridad" + ("" if dato[4:] == "todo" else f" {dato[4:]}")
         elif dato == "cuota:pedir":
             texto_cb = "/pedirmas"
+        elif dato == "priv:borrar":
+            texto_cb = "/borrarmisdatos confirmar"
+        elif dato == "priv:no":
+            texto_cb = "/cancelar"
         elif dato.startswith("adm:") and dato.count(":") == 2:  # aprobar/rechazar: solo lo atiende el chat del admin
             texto_cb = "/admin " + dato[4:].replace(":", " ", 1)
         else:

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aviso de privacidad · Monitor Sísmico</title>
+<meta name="description" content="Qué datos personales trata el Monitor Sísmico, para qué, con quién los comparte, cuánto tiempo los guarda y cómo ejercer tus derechos.">
+<style>
+:root { --bg:#f6f7f9; --card:#fff; --text:#1c2230; --muted:#5b6475; --line:#e2e6ee; --accent:#2457d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#10131a; --card:#171b25; --text:#e8ebf2; --muted:#9aa4b8; --line:#272d3b; --accent:#7ea2ff; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 780px; margin: 0 auto; padding: 28px 16px 56px; }
+a { color: var(--accent); }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 6px 0 4px; }
+h2 { font-size: 1.15rem; margin: 30px 0 8px; }
+.meta { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: .94rem; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { background: rgba(127,127,127,.08); }
+tr:last-child td { border-bottom: 0; }
+.tabla { overflow-x: auto; }
+.volver { display: inline-block; margin-bottom: 8px; }
+ul { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<main>
+<a class="volver" href="/">← Volver al Monitor Sísmico</a>
+<h1>Aviso de privacidad</h1>
+<p class="meta">Última actualización: 2 de diciembre de 2026</p>
+
+<div class="card">
+<p><strong>En breve:</strong> guardamos lo mínimo para que el servicio funcione (tu correo, tus alertas, tu vínculo con Telegram y, durante 7 días, tus conversaciones con el bot). No vendemos datos, no hacemos publicidad ni analítica. Puedes borrar tus datos cuando quieras, desde el bot (<code>/borrarmisdatos</code>) o desde la web («Eliminar mi cuenta»).</p>
+</div>
+
+<h2>1. Quién es el responsable</h2>
+<p><strong>Giancarlo De Las Casas</strong>, residente en España, correo de contacto: <a href="mailto:Giancarlo_2810@hotmail.com">Giancarlo_2810@hotmail.com</a>.<br>
+Este servicio es un <strong>proyecto académico</strong> (Módulo 10, Inesdi), sin ánimo de lucro.</p>
+
+<h2>2. Qué datos tratamos</h2>
+<div class="tabla"><table>
+<tr><th>Dato</th><th>Cuándo se recoge</th></tr>
+<tr><td>Correo electrónico y contraseña (la contraseña se guarda cifrada por el proveedor de cuentas; no podemos verla)</td><td>Al crear una cuenta en la web</td></tr>
+<tr><td>Fecha y versión de este aviso aceptada</td><td>Al crear la cuenta</td></tr>
+<tr><td>Regiones y sensibilidad de tus alertas</td><td>Cuando creas una alerta</td></tr>
+<tr><td>Identificador de tu chat de Telegram y código de vinculación</td><td>Al vincular Telegram con tu cuenta</td></tr>
+<tr><td>Identificador de chat, mensajes que escribes al bot y sus respuestas</td><td>Cuando hablas con el bot (se borran a los 7 días)</td></tr>
+<tr><td>País que eliges como «mi país»</td><td>Cuando lo indicas en el bot</td></tr>
+<tr><td>Contador de preguntas con IA usadas y, solo si pides más preguntas, tu nombre y @usuario de Telegram</td><td>Al usar preguntas con IA / al pedir más</td></tr>
+<tr><td>Datos técnicos (dirección IP, registros de acceso)</td><td>Los generan automáticamente los servidores que alojan el servicio, por seguridad</td></tr>
+</table></div>
+<p>No pedimos datos de salud, ubicación exacta, teléfono ni documentos de identidad. Si en un mensaje al bot escribes datos personales, se guardan junto con el mensaje durante 7 días: evita incluirlos.</p>
+
+<h2>3. Para qué y con qué base legal</h2>
+<ul>
+<li><strong>Prestarte el servicio</strong> (cuenta, alertas, respuestas del bot): ejecución del servicio que solicitas (art. 6.1.b RGPD).</li>
+<li><strong>Conversaciones con el bot y envío a proveedores de IA</strong>: tu consentimiento al aceptar este aviso y escribir al bot (art. 6.1.a). Puedes retirarlo cuando quieras.</li>
+<li><strong>Seguridad y prevención de abusos</strong> (límites de uso, cupo de preguntas con IA): interés legítimo (art. 6.1.f).</li>
+</ul>
+<p>No usamos tus datos para publicidad, perfiles comerciales ni decisiones automatizadas con efectos sobre ti.</p>
+
+<h2>4. Con quién se comparten (encargados del tratamiento)</h2>
+<div class="tabla"><table>
+<tr><th>Proveedor</th><th>Para qué</th></tr>
+<tr><td>Supabase (base de datos en Irlanda, UE)</td><td>Cuentas, alertas, vínculos, conversaciones y cupo</td></tr>
+<tr><td>Render</td><td>Servidor de la API y del bot</td></tr>
+<tr><td>Vercel</td><td>Alojamiento de esta web</td></tr>
+<tr><td>Telegram</td><td>Entrega de mensajes y alertas (sujeto a la política de privacidad de Telegram)</td></tr>
+<tr><td>OpenAI y Google (Gemini)</td><td>Redactar respuestas abiertas del bot y buscar información adicional (p. ej. daños de un sismo): reciben el texto de tu pregunta y, a veces, extractos recientes de tu conversación. Según las condiciones de cada plan, el proveedor puede conservar o usar esos datos para mejorar sus servicios; consulta sus políticas.</td></tr>
+</table></div>
+<p>Al cargar la web, tu navegador contacta además con Google Fonts, cdnjs (Cloudflare), jsDelivr y Esri (mapa base), que pueden ver tu dirección IP. El Servicio Geológico de EE. UU. (USGS) solo recibe consultas de sismos, nunca datos personales.</p>
+
+<h2>5. Transferencias internacionales</h2>
+<p>Algunos proveedores (por ejemplo Render, Vercel, OpenAI, Google o Telegram) pueden tratar datos fuera del Espacio Económico Europeo, incluido EE. UU. Lo hacen bajo las garantías que cada proveedor aplica (cláusulas contractuales tipo o marcos de adecuación). Los datos de cuentas y conversaciones residen en la UE.</p>
+
+<h2>6. Cuánto tiempo los guardamos</h2>
+<ul>
+<li><strong>Conversaciones con el bot:</strong> 7 días; después se borran automáticamente.</li>
+<li><strong>Cuenta, alertas y vínculo con Telegram:</strong> hasta que elimines tu cuenta.</li>
+<li><strong>País elegido:</strong> hasta que lo cambies o uses <code>/borrarmisdatos</code>.</li>
+<li><strong>Cupo de preguntas con IA:</strong> el identificador de chat y los contadores se conservan para evitar abusos (si no, bastaría borrar los datos para recuperar el cupo gratis); tu nombre y @usuario se borran en cuanto se resuelve tu solicitud o pides el borrado.</li>
+<li><strong>Registros técnicos:</strong> según la política de cada proveedor de alojamiento.</li>
+</ul>
+
+<h2>7. Tus derechos y cómo ejercerlos</h2>
+<p>Puedes pedir <strong>acceso, rectificación, supresión, oposición, limitación y portabilidad</strong> de tus datos, y retirar tu consentimiento en cualquier momento.</p>
+<ul>
+<li><strong>Borrar tus datos del bot:</strong> escribe <code>/borrarmisdatos</code> en Telegram.</li>
+<li><strong>Eliminar tu cuenta y todo lo asociado:</strong> botón «Eliminar mi cuenta» al final de esta web (con sesión iniciada).</li>
+<li><strong>Cualquier otro derecho</strong> (por ejemplo, una copia de tus datos): escribe a <a href="mailto:Giancarlo_2810@hotmail.com">Giancarlo_2810@hotmail.com</a>. Respondemos en un máximo de un mes.</li>
+</ul>
+<p>Si crees que no hemos tratado bien tus datos, puedes reclamar ante la <a href="https://www.aepd.es" rel="noopener">Agencia Española de Protección de Datos</a> o ante la autoridad de tu país.</p>
+
+<h2>8. Menores</h2>
+<p>El servicio es para personas de <strong>14 años o más</strong>. Si eres menor de esa edad, no crees una cuenta ni uses el bot. Si descubrimos datos de un menor, los borraremos.</p>
+
+<h2>9. Seguridad</h2>
+<p>Usamos conexiones cifradas, acceso a los datos restringido por usuario, claves secretas fuera del código y límites de uso. El responsable puede acceder técnicamente a los datos almacenados (incluidas las conversaciones de los últimos 7 días) solo para mantenimiento, seguridad y atender solicitudes, y no los utiliza para nada más. Ningún sistema es infalible: si ocurriera un incidente que afecte a tus datos, te lo comunicaremos y lo notificaremos a la autoridad cuando corresponda.</p>
+
+<h2>10. Cookies y almacenamiento en tu navegador</h2>
+<p>Solo usamos almacenamiento <strong>estrictamente necesario</strong>: tu sesión (para mantenerte conectado) y tus preferencias de tema y vista. No usamos cookies de analítica ni de publicidad, por eso no mostramos un aviso de cookies.</p>
+
+<h2>11. Cambios</h2>
+<p>Si este aviso cambia de forma importante, lo publicaremos aquí con una nueva fecha. Consulta también los <a href="/terminos.html">Términos de uso</a>.</p>
+</main>
+</body>
+</html>
