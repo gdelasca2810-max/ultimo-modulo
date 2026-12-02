@@ -121,3 +121,7 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-01 — Confirmación de alertas por Telegram
 - Al crear o borrar una alerta en la web, `POST /alertas/confirmar` (sesión de Supabase en `Authorization`) manda al Telegram del usuario un mensaje en lenguaje llano con la región, cuándo avisará y cómo está ahora. La web lo llama tras guardar y avisa si falta vincular Telegram. Requiere `npx vercel --prod` para la web; la API se despliega sola.
+
+## 2026-12-02 — Repositorio listo para evaluadores
+- Nuevos: `README.md` (qué es, arquitectura con diagrama, prueba sin claves, puesta en marcha, límites), `.env.example`, `docs/README.md` (índice) y `docs/reproducir_datos_y_modelo.md` (descarga USGS → dataset → entrenamiento; verificado: 78 360 filas / 1 464 positivos y v8 reproducido byte a byte).
+- Faltaban en el repo y se recuperaron de la base real (solo lectura): `db/00_tablas_base.sql` (zonas_sismicas con las 20 zonas y alertas_usuario) y `db/rag_pgvector.sql` (estaba vacío). Todo el SQL de `db/` pasa un análisis de sintaxis de PostgreSQL.

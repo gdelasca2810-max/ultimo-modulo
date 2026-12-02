@@ -11,3 +11,6 @@ data/exploracion/
 
 # Archivos temporales del CLI de Supabase (vinculo local al proyecto)
 supabase/
+
+# El archivo de ejemplo de variables de entorno sí se versiona
+!.env.example

@@ -17,6 +17,8 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 ## Mapa de documentos (leer bajo demanda con `@`)
 | Tema | Archivo |
 |---|---|
+| Portada para evaluadores: qué es, arquitectura, cómo replicarlo | `README.md` (índice de docs: `docs/README.md`) |
+| Regenerar datos y reentrenar el modelo | `docs/reproducir_datos_y_modelo.md` |
 | Reglas de memoria y documentación | `docs/claude/memoria.md` |
 | Uso de modelos y agentes | `docs/claude/modelos.md` |
 | Brief (problema, usuarios, alcance) | `docs/brief.md` |
