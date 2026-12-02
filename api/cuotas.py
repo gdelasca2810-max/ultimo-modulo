@@ -15,6 +15,8 @@ from datetime import datetime, timedelta, timezone
 INICIAL = int(os.getenv("CUOTA_INICIAL", "10"))
 BLOQUE = int(os.getenv("CUOTA_BLOQUE", "10"))
 AVISAR_CUANDO_QUEDEN = 3
+LIMITE_DIARIO = int(os.getenv("IA_LIMITE_DIARIO", "200"))  # tope global de preguntas con IA por día (0 = sin tope)
+_TOPE_AVISADO: dict = {"dia": None}
 RETENCION_DIAS = 365  # el contador de un chat inactivo se borra pasado este tiempo
 _MEM: dict = {}  # respaldo si la tabla no está disponible
 
@@ -56,6 +58,29 @@ def _guardar(sb, fila: dict, cambios: dict) -> None:
         _MEM[fila["chat_id"]] = fila
 
 
+def _fila_global(sb) -> dict:
+    """Contador del día (UTC) de TODAS las preguntas con IA. Vive en cuota_chat con un identificador que no es un chat."""
+    return _leer(sb, "global:" + datetime.now(timezone.utc).date().isoformat())
+
+
+def ia_disponible(sb) -> bool:
+    """False si ya se alcanzó el tope diario global: protege el gasto aunque alguien cree muchas cuentas de Telegram."""
+    if LIMITE_DIARIO <= 0:
+        return True
+    return int(_fila_global(sb)["usadas"]) < LIMITE_DIARIO
+
+
+def tope_recien_alcanzado(sb) -> bool:
+    """True una sola vez por día, justo al alcanzar el tope (para avisar al admin)."""
+    if LIMITE_DIARIO <= 0:
+        return False
+    hoy = datetime.now(timezone.utc).date().isoformat()
+    if _TOPE_AVISADO["dia"] != hoy and int(_fila_global(sb)["usadas"]) >= LIMITE_DIARIO:
+        _TOPE_AVISADO["dia"] = hoy
+        return True
+    return False
+
+
 def consumir(sb, chat_id: str, nombre: str = "") -> bool:
     """True si el chat puede hacer una pregunta con IA (y la descuenta)."""
     if es_admin(chat_id):
@@ -64,6 +89,9 @@ def consumir(sb, chat_id: str, nombre: str = "") -> bool:
     if int(fila["usadas"]) >= int(fila["concedidas"]):
         return False
     _guardar(sb, fila, {"usadas": int(fila["usadas"]) + 1})  # el nombre NO se guarda aquí: solo al pedir más (minimización)
+    if LIMITE_DIARIO > 0:
+        g = _fila_global(sb)
+        _guardar(sb, g, {"usadas": int(g["usadas"]) + 1})
     _purgar_inactivos(sb)
     return True
 
@@ -84,6 +112,10 @@ def devolver(sb, chat_id: str) -> None:
     fila = _leer(sb, chat_id)
     if int(fila["usadas"]) > 0:
         _guardar(sb, fila, {"usadas": int(fila["usadas"]) - 1})
+        if LIMITE_DIARIO > 0:
+            g = _fila_global(sb)
+            if int(g["usadas"]) > 0:
+                _guardar(sb, g, {"usadas": int(g["usadas"]) - 1})
 
 
 def restantes(sb, chat_id: str):
@@ -130,6 +162,12 @@ def mensaje_sin_cupo(sb, chat_id: str):
             "Lo demás sigue siendo gratis y sin límite: cómo está un país o ciudad, el último terremoto, qué hacer ante un sismo.\n"
             f"¿Quieres {BLOQUE} preguntas más? Se lo pido al administrador."), \
         [[{"text": f"Pedir {BLOQUE} más", "callback_data": "cuota:pedir"}]]
+
+
+def mensaje_pausa_global():
+    return ("⏸️ La IA está en pausa por hoy: el servicio gratuito llegó a su límite diario de preguntas.\n"
+            "No gastaste ninguna de las tuyas. Lo demás sigue funcionando (países, ciudades, últimos terremotos, qué hacer) "
+            "y mañana vuelve la IA."), None
 
 
 def mensaje_estado(sb, chat_id: str):

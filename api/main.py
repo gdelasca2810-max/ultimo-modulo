@@ -1200,13 +1200,22 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         guardar_memoria(sb, chat_id, "bot", texto_resp, tipo)
 
     cobrada = False
+    pausada = False
 
     def cobrar() -> bool:
         """Descuenta UNA pregunta con IA por mensaje (idempotente). False si ya no le quedan."""
-        nonlocal cobrada
+        nonlocal cobrada, pausada
         if cobrada:
             return True
+        if not cu.es_admin(chat_id) and not cu.ia_disponible(sb):
+            pausada = True  # tope diario global: no es culpa del usuario, no se le descuenta nada
+            return False
         cobrada = cu.consumir(sb, chat_id, remitente)
+        if cobrada and cu.tope_recien_alcanzado(sb):
+            admin = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+            if admin:
+                enviar_respuesta_tg(tg_token, admin, None, f"⚠️ Se alcanzó el tope diario de preguntas con IA ({cu.LIMITE_DIARIO}). "
+                                    "La IA queda en pausa hasta mañana (UTC). Puedes subirlo con IA_LIMITE_DIARIO en Render.", None)
         return cobrada
 
     def reembolsar() -> None:
@@ -1227,7 +1236,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
         return resultado
 
     def sin_cupo() -> None:
-        texto_c, botones_c = cu.mensaje_sin_cupo(sb, chat_id)
+        texto_c, botones_c = cu.mensaje_pausa_global() if pausada else cu.mensaje_sin_cupo(sb, chat_id)
         responder(texto_c, "cuota", botones_c)
 
     def con_nota(texto_resp: str) -> str:

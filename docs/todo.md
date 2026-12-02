@@ -20,6 +20,10 @@
 - [ ] Probar con sesión iniciada y con alguna región en alerta (hoy todas salen ≈1,0×).
 - [ ] Opcional: mostrar los nombres en la vista «Mundo» y un selector «hoy / hace 7 días».
 
+## Repositorio público (2026-12-02)
+- [ ] Supabase > Authentication: activar CAPTCHA (hCaptcha/Turnstile) y límites de registro.
+- [ ] OpenAI: límite de gasto mensual (el tope global diario de IA es la primera barrera, `IA_LIMITE_DIARIO` en Render).
+
 ## Privacidad (2026-12-02)
 - [ ] `npx vercel --prod` para publicar `privacidad.html`, `terminos.html`, el cuadro de aceptación y «Eliminar mi cuenta».
 - [ ] Probar en la web: crear cuenta sin marcar la casilla (debe pedirla) y marcándola; «Eliminar mi cuenta» con una cuenta de prueba.

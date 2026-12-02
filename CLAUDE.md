@@ -3,7 +3,7 @@
 Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigentes**, cortos. El detalle vive en `docs/` y la crónica en `CLAUDE_HISTORY.md`.
 
 ## Descripción
-- Repo: https://github.com/gdelasca2810-max/ultimo-modulo (privado, rama `main`).
+- Repo: https://github.com/gdelasca2810-max/ultimo-modulo (público, rama `main`; por eso ningún secreto va en el código ni en el historial).
 - Deploy frontend: Vercel (`vercel.json`, publica `public/`). Detalle en `docs/deploy/vercel.md`.
 - Deploy backend: Render vía Blueprint `render.yaml` (estático, `public/`, autodeploy). URL: https://ultimo-modulo.onrender.com. Detalle en `docs/deploy/render.md`.
 - Backend real: `api/main.py` (FastAPI + `modelo_sismos_v8.joblib`, fallback v7), `/vigilar?key=CRON_SECRET` → Supabase + Telegram. Frontend en Vercel: https://ultimo-modulo.vercel.app.

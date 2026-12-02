@@ -143,3 +143,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Aceptación del aviso para cuentas existentes
 - Quien ya tenía cuenta (o aceptó una versión anterior) ve un diálogo bloqueante al entrar y debe aceptar el aviso una vez (`exigirAceptacion`, `VERSION_AVISO`; guarda `acepta_aviso`/`version_aviso` en la cuenta). «No acepto» cierra la sesión. Probado en navegador real (local) con la sesión simulada. Para forzar una nueva aceptación, subir `VERSION_AVISO`.
+
+## 2026-12-02 — Repositorio público: tope global de IA y limpieza
+- Revisión como atacante con la clave pública: las 7 tablas internas devuelven 0 filas, registro con confirmación de correo, token antiguo del MCP rotado (401). Nuevo tope global diario de preguntas con IA (`IA_LIMITE_DIARIO`=200, contador del día en `cuota_chat` con id `global:AAAA-MM-DD`; pausa sin gastar cupo y aviso único al admin). `.vscode/` fuera del repositorio; documentos corregidos («público»). `tests/test_tope_global.py`.

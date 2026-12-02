@@ -14,3 +14,6 @@ supabase/
 
 # El archivo de ejemplo de variables de entorno sí se versiona
 !.env.example
+
+# Configuración local del editor (contiene rutas de tu equipo)
+.vscode/
