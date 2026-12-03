@@ -1334,7 +1334,7 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
             responder("No encuentro esa zona ahora mismo. Escribe un país o ciudad y te cuento cómo está.", "ayuda")
         return
 
-    if br.es_pregunta_funcionamiento(texto):  # «¿qué directrices tienes?»: respuesta honesta por código, sin gastar IA
+    if br.es_pregunta_funcionamiento(texto):  # «¿qué directrices tienes?»: se declina por código, sin describir el prompt ni gastar IA
         texto_f, botones_f = br.construir_funcionamiento()
         responder(texto_f, "funcionamiento", botones_f)
         return

@@ -6,6 +6,10 @@ Una entrada por sesión, la más reciente arriba. Formato:
 - Qué se hizo (2-4 líneas).
 - Qué quedó pendiente.
 
+## 2026-12-03 — Bot: ya no revela sus directrices ni enlaza al código
+- A pedido del autor, el bot de Telegram ya no explica sus reglas internas ni enlaza al repositorio cuando se le pregunta por sus directrices/prompt (`/reglas`, «¿qué directrices tienes?»): ahora declina, sigue sin usar IA ni gastar cupo. Revertida la decisión anterior («responder por código porque el repo es público»). Tests de `test_transparencia_ia.py` actualizados; 178/178 OK.
+- Antes de este cambio: verificación de seguridad del working tree (sin el historial completo de git) a pedido del usuario — `data/zona_dia_11a.csv` no está trackeado y no se hallaron claves hardcodeadas en los archivos de texto del repo; registrado en `docs/todo.md`.
+
 ## 2026-11-30 — Cron, /health y workflow
 - Arreglado `/health` (500 con el modelo v8, commit a263906). Workflow de GitHub desactivado (cuenta bloqueada por facturación); revisar el 2026-12-01. Recomendado un job que mantenga Render despierto (`/health` cada 10 min en horario de cron).
 

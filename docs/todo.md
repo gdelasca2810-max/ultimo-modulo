@@ -54,6 +54,7 @@
 - [ ] **Definir `MCP_AUTH_TOKEN` en Render con un valor nuevo** (el código ya no tiene valor por defecto; el antiguo `sismo_evaluador_2026` sigue en el historial de git: considerarlo público). Sin la variable, el MCP remoto responde 401.
 - [ ] Regenerar la clave de OpenAI (se pegó en un chat) y poner límite de gasto mensual.
 - [ ] Revisar que no haya claves en el historial de conversación o en el repo.
+- [x] **Verificación 2026-12-03 (working tree actual, no el historial completo de git):** `data/zona_dia_11a.csv` no está trackeado (`git ls-files` vacío, sin commits); sin coincidencias de claves OpenAI/Gemini/Supabase/JWT hardcodeadas en `.py/.html/.json/.yml/.sql/.md`. Sigue sin verificar el **historial** de git (el token antiguo del MCP mencionado arriba sigue ahí) y sin confirmar si las claves de Render/Supabase ya se rotaron.
 
 ## Producto
 - [ ] Probar la web con sesión iniciada en móvil (bloque de alertas, Telegram, pasos).
