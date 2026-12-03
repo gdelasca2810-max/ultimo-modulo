@@ -1350,9 +1350,9 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
     clave_pais = bp.detectar_pais(arg) if cmd == "/pais" else None
     if cmd == "paismenu" or (cmd == "/pais" and not clave_pais):
         texto_p, botones_p = bp.pedir_pais()
-        responder(texto_p, "pais_pregunta", botones_p)
+        responder(texto_p, "pais_menu", botones_p)  # tipo distinto de "pais_pregunta": aquí no hay una pregunta real pendiente que repetir
         return
-    if not clave_pais and ultima.get("tipo") == "pais_pregunta" and len(texto.split()) <= 3:
+    if not clave_pais and ultima.get("tipo") in ("pais_pregunta", "pais_menu") and len(texto.split()) <= 3:
         clave_pais = bp.detectar_pais(texto)  # contestó con el nombre del país
     if clave_pais:
         guardar_pais(sb, chat_id, clave_pais)

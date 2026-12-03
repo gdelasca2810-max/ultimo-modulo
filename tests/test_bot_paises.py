@@ -280,6 +280,31 @@ class FlujoMiPais(unittest.TestCase):
             main.procesar_consulta_telegram("t", "1", "y el ultimo terremoto en mi pais?", 1)  # ya guardado: sin preguntar
             self.assertIn("Último terremoto en Chile", enviados[-1])
 
+    def test_boton_elegir_mi_pais_no_entra_en_bucle(self):
+        """Regresión: pulsar «Elegir mi país» y luego un país no debe volver a preguntar el país (bug 2026-12-03)."""
+        import os
+        os.environ.setdefault("SUPABASE_URL", "http://x")
+        os.environ.setdefault("SUPABASE_SERVICE_KEY", "x")
+        import main
+        memoria, enviados, guardado = [], [], {}
+
+        def guardar(sb, chat, rol, texto, tipo=""):
+            memoria.append({"rol": rol, "texto": texto, "tipo": tipo})
+
+        with mock.patch.object(main, "create_client"), \
+             mock.patch.object(main, "leer_memoria", side_effect=lambda *a: list(memoria)), \
+             mock.patch.object(main, "guardar_memoria", side_effect=guardar), \
+             mock.patch.object(main, "leer_pais", side_effect=lambda *a: guardado.get("p")), \
+             mock.patch.object(main, "guardar_pais", side_effect=lambda sb, c, p: guardado.update(p=p)), \
+             mock.patch.object(main, "enviar_progreso_tg", return_value=1), \
+             mock.patch.object(main, "enviar_respuesta_tg", side_effect=lambda *a: enviados.append(a[3])):
+            main.procesar_consulta_telegram("t", "1", "paismenu", 1)  # botón «📍 Elegir mi país»
+            self.assertIn("¿De qué país", enviados[-1])
+            main.procesar_consulta_telegram("t", "1", "/pais chile", 1)  # botón del país
+            self.assertEqual(guardado["p"], "chile")
+            self.assertNotIn("¿De qué país", enviados[-1])  # no debe repetir la pregunta (antes entraba en bucle)
+            self.assertIn("Listo: tu país es", enviados[-1])
+
 
 if __name__ == "__main__":
     unittest.main()
