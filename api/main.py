@@ -1334,6 +1334,13 @@ def procesar_consulta_telegram(tg_token: str, chat_id: str, texto_usuario: str, 
             responder("No encuentro esa zona ahora mismo. Escribe un país o ciudad y te cuento cómo está.", "ayuda")
         return
 
+    if br.es_pregunta_funcionamiento(texto):  # «¿qué directrices tienes?»: respuesta honesta por código, sin gastar IA
+        texto_f, botones_f = br.construir_funcionamiento()
+        responder(texto_f, "funcionamiento", botones_f)
+        return
+    if (memoria and memoria[-1].get("tipo") == "funcionamiento" and br.es_mas_detalle(texto)) or texto == "/reglas":
+        responder(br.construir_funcionamiento_detalle(), "funcionamiento")
+        return
     if br.es_ayuda(texto):  # «hola», «¿qué te puedo preguntar?»: el menú, no una respuesta del LLM
         responder(br.construir_ayuda(), "ayuda")
         return
@@ -1741,6 +1748,8 @@ def telegram_webhook(update: dict, background_tasks: BackgroundTasks, request: R
             texto_cb = "/seguridad" + ("" if dato[4:] == "todo" else f" {dato[4:]}")
         elif dato == "cuota:pedir":
             texto_cb = "/pedirmas"
+        elif dato == "func:mas":
+            texto_cb = "/reglas"
         elif dato == "priv:borrar":
             texto_cb = "/borrarmisdatos confirmar"
         elif dato == "priv:no":

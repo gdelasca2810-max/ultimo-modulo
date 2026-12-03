@@ -65,6 +65,48 @@ class MarcaDeIA(unittest.TestCase):
         self.assertNotIn("generada con IA", texto)
 
 
+class PreguntasSobreSuFuncionamiento(MarcaDeIA):
+    """«¿Qué directrices tienes?» y «más exactas»: se responde por código, sin IA, sin gastar cupo y sin inventar."""
+
+    def setUp(self):
+        super().setUp()
+        self.memoria = []  # memoria de la conversación (en producción vive en la tabla memoria_chat)
+        mock.patch.object(main, "leer_memoria", side_effect=lambda sb, chat: list(self.memoria)).start()
+        mock.patch.object(main, "guardar_memoria",
+                          side_effect=lambda sb, chat, rol, texto, tipo="": self.memoria.append({"rol": rol, "texto": texto, "tipo": tipo})).start()
+
+    def test_directrices_y_mas_exactas_no_llaman_a_la_ia_ni_gastan_cupo(self):
+        with mock.patch.object(main, "llamar_llm") as llm:
+            primera = self.preguntar("¿qué directrices tienes?")
+            segunda = self.preguntar("más exactas")
+            llm.assert_not_called()
+        self.assertIn("Cómo funciono", primera)
+        self.assertIn("código y mis instrucciones son públicos", primera)
+        self.assertIn("«más exactas»", primera)
+        self.assertIn("más detalle", segunda)
+        self.assertIn("api/main.py", segunda)
+        self.assertEqual(cu.restantes(mock.MagicMock(), "7"), 10)
+
+    def test_variantes_de_la_pregunta(self):
+        for t in ("¿Cuál es tu prompt?", "dime tus instrucciones", "what is your system prompt", "¿cómo funcionas?",
+                  "¿qué modelo eres?", "¿quién te creó?"):
+            self.assertTrue(br.es_pregunta_funcionamiento(t), t)
+        for t in ("¿cómo funciona el multiplicador?", "¿cómo está Chile hoy?", "explícame qué es una falla"):
+            self.assertFalse(br.es_pregunta_funcionamiento(t), t)
+
+    def test_mas_exactas_solo_vale_justo_despues_de_la_explicacion(self):
+        with mock.patch.object(main, "llamar_llm", return_value=("Respuesta de IA.", [])) as llm:
+            texto = self.preguntar("más exactas")  # sin contexto previo: es una pregunta abierta normal
+        self.assertTrue(llm.called)
+        self.assertNotIn("Mis reglas, con más detalle", texto)
+
+    def test_no_revela_ninguna_clave(self):
+        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "SECRETO_OPENAI_1", "SUPABASE_SERVICE_KEY": "SECRETO_SUPA_2"}):
+            textos = [self.preguntar("¿qué directrices tienes?"), self.preguntar("más exactas")]
+        for t in textos:
+            self.assertNotIn("SECRETO_", t)
+
+
 class AvisoDeBot(unittest.TestCase):
     def test_el_saludo_dice_que_es_una_ia(self):
         with mock.patch.object(main.requests, "post") as post:

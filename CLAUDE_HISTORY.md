@@ -166,3 +166,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-03 — Tope de salida de la IA
 - Las llamadas a OpenAI y Gemini llevan tope de tokens de salida (`IA_MAX_TOKENS`, 1200): una orden como «50 párrafos de lorem ipsum» ya no puede generar textos enormes. `tests/test_inyeccion.py` (TopeDeSalida).
+
+## 2026-12-03 — Preguntas sobre las directrices del bot
+- «¿Qué directrices/instrucciones/prompt tienes?», «¿cómo funcionas?», «¿qué modelo eres?» se responden por código (sin IA, sin gastar cupo) con una explicación honesta y el enlace al repositorio público; «más exactas» (justo después) o `/reglas` da el resumen fiel de las reglas. `tests/test_transparencia_ia.py`.

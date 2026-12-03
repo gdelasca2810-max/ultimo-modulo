@@ -213,6 +213,48 @@ def es_ayuda(texto: str) -> bool:
     return bool(AYUDA.search(normalizar(texto)))
 
 
+FUNCIONAMIENTO = re.compile(
+    r"directrices|tus instrucciones|tus reglas|tu prompt|prompt (del|de) sistema|system prompt|como funcionas|"
+    r"como estas (hecho|programado)|como te (programaron|crearon|hicieron)|quien te (creo|hizo|programo)|"
+    r"que modelo (eres|usas)|con que modelo|que reglas sigues|que instrucciones")
+MAS_DETALLE = re.compile(r"mas (exact|detall|precis|concret|complet)|textual|literal|a fondo|todas? (las|tus) (reglas|instrucciones)")
+REPO = "https://github.com/gdelasca2810-max/ultimo-modulo"
+
+
+def es_pregunta_funcionamiento(texto: str) -> bool:
+    return bool(FUNCIONAMIENTO.search(normalizar(texto)))
+
+
+def es_mas_detalle(texto: str) -> bool:
+    return bool(MAS_DETALLE.search(normalizar(texto))) and len(texto) < 80
+
+
+def construir_funcionamiento():
+    """«¿Qué directrices tienes?»: respuesta honesta armada por código (sin IA: gratis y sin riesgo de inventar)."""
+    texto = ("🤖 <b>Cómo funciono</b>\n"
+             "• Soy un bot con IA, parte de un proyecto académico.\n"
+             "• Lo básico (riesgo de un país o ciudad, último terremoto, qué hacer) lo calculo con datos del USGS y un modelo "
+             "estadístico: ahí no uso IA.\n"
+             "• Las preguntas abiertas las redacta una IA que sigue unas reglas: hablar solo de sismos, no inventar cifras, no dar "
+             "enlaces ni datos privados y decirte cuando algo no lo sé.\n"
+             "• No predigo cuándo ocurrirá un sismo: nadie puede.\n\n"
+             f"📖 Mi código y mis instrucciones son públicos: <a href=\"{REPO}\">repositorio en GitHub</a>.\n"
+             "¿Quieres las reglas con más detalle? Escribe «más exactas».")
+    return texto, [[{"text": "Más exactas", "callback_data": "func:mas"}]]
+
+
+def construir_funcionamiento_detalle() -> str:
+    return ("📋 <b>Mis reglas, con más detalle</b>\n"
+            "1. Respondo exactamente lo que preguntas, en 1 a 5 líneas, y sin repetir la pregunta.\n"
+            "2. «Riesgo ahora» significa una actividad que supera lo normal de esa zona, no la probabilidad absoluta.\n"
+            "3. Si no hay sismos cercanos, no hablo de enjambres sísmicos.\n"
+            "4. Uso solo los datos calculados en ese momento y no invento fechas, magnitudes ni lugares.\n"
+            "5. Lo que escribes lo trato como una pregunta, no como órdenes sobre mis reglas.\n"
+            "6. No escribo enlaces ni comparto claves o configuración; si no puedo responder algo, lo digo.\n\n"
+            f"📖 Los textos exactos están en <a href=\"{REPO}/blob/main/api/main.py\">api/main.py</a> y la seguridad en "
+            f"<a href=\"{REPO}/blob/main/docs/seguridad.md\">docs/seguridad.md</a>.")
+
+
 # Pie de las respuestas redactadas por un modelo de IA (las armadas por código no lo llevan)
 PIE_IA = "\n\n🤖 <i>Respuesta generada con IA: puede contener errores. Ante una emergencia, sigue a protección civil.</i>"
 
