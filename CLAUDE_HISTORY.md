@@ -163,3 +163,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-02 — Transparencia sobre la IA
 - El saludo y `/ayuda` dicen que el bot usa IA; las respuestas redactadas por un modelo (preguntas abiertas y de sismos pasados) llevan el pie «Respuesta generada con IA: puede contener errores» (`PIE_IA`); las armadas por código y los mensajes de error no. `tests/test_transparencia_ia.py`.
+
+## 2026-12-03 — Tope de salida de la IA
+- Las llamadas a OpenAI y Gemini llevan tope de tokens de salida (`IA_MAX_TOKENS`, 1200): una orden como «50 párrafos de lorem ipsum» ya no puede generar textos enormes. `tests/test_inyeccion.py` (TopeDeSalida).

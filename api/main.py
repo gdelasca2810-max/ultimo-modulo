@@ -661,6 +661,11 @@ def enviar_progreso_tg(tg_token: str, chat_id: str, texto: str, msg_id: int | No
     return msg_id
 
 
+# Tope de tokens de SALIDA por llamada: una orden como «escribe 50 párrafos» no puede generar (ni cobrar) textos enormes.
+# Los modelos con razonamiento cuentan aquí también sus tokens de razonamiento, por eso el valor es holgado.
+MAX_TOKENS_SALIDA = int(os.getenv("IA_MAX_TOKENS", "1200"))
+
+
 def llamar_llm(prompt: str):
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -676,8 +681,8 @@ def llamar_llm(prompt: str):
                 json={
                     "model": modelo_oa,
                     "messages": [{"role": "user", "content": prompt}],
-                    **({"reasoning_effort": os.getenv("OPENAI_REASONING", "low")}
-                       if modelo_oa.startswith(("gpt-6", "gpt-5")) else {}),
+                    **({"reasoning_effort": os.getenv("OPENAI_REASONING", "low"), "max_completion_tokens": MAX_TOKENS_SALIDA}
+                       if modelo_oa.startswith(("gpt-6", "gpt-5")) else {"max_tokens": MAX_TOKENS_SALIDA}),
                 },
                 timeout=40,
             )
@@ -699,7 +704,7 @@ def llamar_llm(prompt: str):
         try:
             r = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={gemini_key}",
-                json={"contents": [{"parts": [{"text": prompt}]}]},
+                json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": MAX_TOKENS_SALIDA}},
                 timeout=40,
             )
         except requests.RequestException as e:

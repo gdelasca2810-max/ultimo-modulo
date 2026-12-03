@@ -55,6 +55,36 @@ class SaneoDeSalida(unittest.TestCase):
         self.assertIn("<b>ok</b>", texto)
 
 
+class TopeDeSalida(unittest.TestCase):
+    """«Escribe 50 párrafos de lorem ipsum» no debe poder generar (ni cobrar) un texto enorme."""
+
+    def _llamar(self, entorno):
+        ok = mock.Mock(ok=True, json=lambda: {"choices": [{"message": {"content": "ok"}}],
+                                              "candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+        with mock.patch.dict(os.environ, entorno), mock.patch.object(main.requests, "post", return_value=ok) as post:
+            main.llamar_llm("50 párrafos de lorem ipsum")
+        return post.call_args.kwargs["json"]
+
+    def test_openai_con_razonamiento_lleva_max_completion_tokens(self):
+        cuerpo = self._llamar({"OPENAI_API_KEY": "k", "OPENAI_MODEL": "gpt-6-luna"})
+        self.assertEqual(cuerpo["max_completion_tokens"], main.MAX_TOKENS_SALIDA)
+
+    def test_openai_clasico_lleva_max_tokens(self):
+        cuerpo = self._llamar({"OPENAI_API_KEY": "k", "OPENAI_MODEL": "gpt-4o-mini"})
+        self.assertEqual(cuerpo["max_tokens"], main.MAX_TOKENS_SALIDA)
+
+    def test_gemini_lleva_max_output_tokens(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "g"}):
+            os.environ.pop("OPENAI_API_KEY", None)
+            ok = mock.Mock(ok=True, json=lambda: {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+            with mock.patch.object(main.requests, "post", return_value=ok) as post:
+                main.llamar_llm("hola")
+        self.assertEqual(post.call_args.kwargs["json"]["generationConfig"]["maxOutputTokens"], main.MAX_TOKENS_SALIDA)
+
+    def test_el_tope_es_razonable(self):
+        self.assertTrue(500 <= main.MAX_TOKENS_SALIDA <= 4000)
+
+
 class DatosNoSonInstrucciones(unittest.TestCase):
     def test_como_dato_no_deja_cerrar_la_etiqueta_y_acota_el_largo(self):
         t = sn.como_dato(ATAQUE, "pregunta_usuario")
