@@ -6,6 +6,9 @@ Una entrada por sesión, la más reciente arriba. Formato:
 - Qué se hizo (2-4 líneas).
 - Qué quedó pendiente.
 
+## 2026-12-03 — Bot: bucle infinito al elegir país desde el menú
+- Pulsar «Elegir mi país» y luego un país repetía la pregunta del país sin parar: el disparador `paismenu` se guardaba en memoria con el mismo `tipo` ("pais_pregunta") que una pregunta real pendiente, así que al elegir el país el código repetía el texto `"paismenu"` literal, reentrando al mismo menú. Corregido con un tipo propio (`pais_menu`) que no se repite como pregunta pendiente; test de regresión en `tests/test_bot_paises.py`. 179/179 tests OK. Commit `8fda6cd`, pusheado.
+
 ## 2026-12-03 — Bot: ya no revela sus directrices ni enlaza al código
 - A pedido del autor, el bot de Telegram ya no explica sus reglas internas ni enlaza al repositorio cuando se le pregunta por sus directrices/prompt (`/reglas`, «¿qué directrices tienes?»): ahora declina, sigue sin usar IA ni gastar cupo. Revertida la decisión anterior («responder por código porque el repo es público»). Tests de `test_transparencia_ia.py` actualizados; 178/178 OK.
 - Antes de este cambio: verificación de seguridad del working tree (sin el historial completo de git) a pedido del usuario — `data/zona_dia_11a.csv` no está trackeado y no se hallaron claves hardcodeadas en los archivos de texto del repo; registrado en `docs/todo.md`.
