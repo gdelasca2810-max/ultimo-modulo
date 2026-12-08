@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Demo 9/12 — alerta de prueba</title>
+<style>
+  body{font-family:system-ui,Arial,sans-serif; max-width:480px; margin:40px auto; padding:0 20px; background:#15140f; color:#f3f1ea}
+  h1{font-size:20px}
+  p.aviso{color:#e3b23c; font-size:13px; border:1px solid #3a3626; border-radius:8px; padding:10px 14px}
+  label{display:block; margin-top:16px; font-size:13px; color:#a9a08c}
+  input, select{width:100%; padding:10px; margin-top:4px; border-radius:8px; border:1px solid #3a3626;
+    background:#201d16; color:#f3f1ea; font-size:15px; box-sizing:border-box}
+  button{margin-top:22px; width:100%; padding:12px; border:none; border-radius:8px; background:#ff8a42;
+    color:#1a140d; font-weight:600; font-size:15px; cursor:pointer}
+  #resultado{margin-top:16px; font-size:13px; white-space:pre-wrap; font-family:ui-monospace,monospace}
+  .ok{color:#79d9a4} .err{color:#ff8574}
+</style>
+</head>
+<body>
+<h1>🔶 Alerta de prueba (solo para la demo)</h1>
+<p class="aviso">Página temporal, no enlazada desde el sitio. Envía UNA alerta real de la zona elegida al chat_id que escribas — no afecta las alertas de nadie más. Quitar después del 9/12.</p>
+
+<label>Clave (CRON_SECRET)</label>
+<input id="key" type="password" autocomplete="off">
+
+<label>Zona</label>
+<select id="zona"></select>
+
+<label>Destino (chat_id de Telegram)</label>
+<input id="destino" type="text" placeholder="Ej. 123456789">
+
+<label>Umbral mostrado en el mensaje (opcional)</label>
+<input id="umbral" type="number" step="0.1" value="2.0">
+
+<button onclick="enviar()">Enviar alerta de prueba</button>
+<div id="resultado"></div>
+
+<script>
+const ZONAS = ["Chile/Peru (Lima-Valpo)","Chile Central/Sur","Mexico/Centroam","Costa O EEUU","Alaska/Aleutianas",
+  "Venezuela/Caribe","Antillas/Caribe","Japon NE","Japon Nankai/Kyushu","Taiwan","Filipinas Luzon",
+  "Filipinas Mindanao","Indonesia Sonda","Indonesia Banda/Timor","PNG/Nueva Bretana","Salomon/Vanuatu",
+  "Tonga/Kermadec/NZ","Kamchatka/Kuriles","Mediterraneo","Sandwich del Sur"];
+const sel = document.getElementById('zona');
+ZONAS.forEach(z => { const o = document.createElement('option'); o.value = z; o.textContent = z; sel.appendChild(o); });
+
+async function enviar(){
+  const key = document.getElementById('key').value.trim();
+  const zona = sel.value;
+  const destino = document.getElementById('destino').value.trim();
+  const umbral = document.getElementById('umbral').value || '2.0';
+  const out = document.getElementById('resultado');
+  out.textContent = 'Enviando...'; out.className = '';
+  if(!key || !destino){ out.textContent = 'Falta la clave o el destino.'; out.className = 'err'; return; }
+  try{
+    const url = `https://ultimo-modulo.onrender.com/demo/probar-alerta?key=${encodeURIComponent(key)}&zona=${encodeURIComponent(zona)}&destino=${encodeURIComponent(destino)}&umbral=${encodeURIComponent(umbral)}`;
+    const r = await fetch(url, { method: 'POST' });
+    const data = await r.json();
+    if(!r.ok){ out.textContent = 'Error: ' + (data.detail || r.status); out.className = 'err'; return; }
+    out.textContent = '✅ Enviado.\n' + JSON.stringify(data, null, 2);
+    out.className = 'ok';
+  }catch(e){ out.textContent = 'Error de red: ' + e.message; out.className = 'err'; }
+}
+</script>
+</body>
+</html>

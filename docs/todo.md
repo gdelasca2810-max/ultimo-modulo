@@ -70,6 +70,9 @@
 - [ ] Ensayar la demo con Render despierto (abrir `/health` 2 minutos antes).
 - [ ] Actualizar capturas de la web nueva y del bot (plan B si falla la red).
 
+## Temporal para la demo del 9/12 (Módulo 10)
+- [ ] **Quitar después de la presentación:** endpoint `GET/POST /demo/probar-alerta` (`api/main.py`) y la página `public/demo-admin.html`. Envían una alerta real de una zona a un chat_id elegido a mano (protegido con `CRON_SECRET`); no afectan las alertas de otros usuarios, pero no deben quedar en el repo público más tiempo del necesario.
+
 ## Decisiones pendientes
 - [ ] Qué commitear: `.vscode/`, `AGENTS.MD`. El workflow `vigilancia_sismica.yml` NO.
 

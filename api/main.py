@@ -633,6 +633,42 @@ def ejecutar_vigilancia(key: str = Query(default="")):
     }
 
 
+@app.api_route("/demo/probar-alerta", methods=["GET", "POST"])
+def probar_alerta_demo(key: str = Query(default=""), destino: str = Query(...),
+                        zona: str = Query(...), umbral: float = Query(default=2.0)):
+    """TEMPORAL — solo para la demo del 9/12 (Módulo 10, Inesdi).
+    Envía UNA alerta real de una zona a un chat_id elegido a mano, sin tocar las
+    alertas reales de ningún usuario ni el resto de la vigilancia. Quitar después
+    de la presentación (ver docs/todo.md)."""
+    _exigir_clave_cron(key)
+    if zona not in ZONAS_T3 or zona not in artefacto["tasas_zona"]:
+        raise HTTPException(status_code=400, detail="Zona no reconocida")
+
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+    ahora = datetime.now(timezone.utc)
+    catalogo, _ = construir_catalogo_t3(ahora)
+    features = features_vivas(ZONAS_T3, catalogo, int(ahora.timestamp()))
+    f = features[zona]
+    loc200_con, loc200_sin45 = f["loc200_n96_con"], f["loc200_n96_sin45"]
+    loc500_con, prof70_150 = f["loc500_n96_con"], f["lat_n96_prof70_150"]
+
+    pred = calcular_prediccion(ConsultaRiesgo(
+        zona=zona, loc200_n96_con=loc200_con, loc200_n96_sin45=loc200_sin45,
+        loc500_n96_con=loc500_con, lat_n96_prof70_150=prof70_150,
+    ))
+    estado_txt, frec_txt, resumen_simple = describir_nivel_usuario(
+        pred["multiplicador_riesgo"], pred["probabilidad_m65_7d"], pred["tasa_historica_7d"],
+        loc200_con, prof70_150, loc500_con,
+    )
+    mensaje = construir_mensaje_alerta(
+        zona, estado_txt, resumen_simple, frec_txt, pred, umbral,
+        loc200_con, loc200_sin45, loc500_con, prof70_150,
+    )
+    enviar_lotes_telegram(tg_token, destino, [mensaje])
+    return {"enviado": True, "zona": zona, "multiplicador_riesgo": pred["multiplicador_riesgo"],
+            "probabilidad_m65_7d": pred["probabilidad_m65_7d"]}
+
+
 def enviar_progreso_tg(tg_token: str, chat_id: str, texto: str, msg_id: int | None = None):
     try:
         requests.post(
