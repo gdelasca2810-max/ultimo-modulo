@@ -176,3 +176,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-03 — Preguntas sobre las directrices del bot
 - «¿Qué directrices/instrucciones/prompt tienes?», «¿cómo funcionas?», «¿qué modelo eres?» se responden por código (sin IA, sin gastar cupo) con una explicación honesta y el enlace al repositorio público; «más exactas» (justo después) o `/reglas` da el resumen fiel de las reglas. `tests/test_transparencia_ia.py`.
+
+## 2026-12-09 — Presentación web con cronómetro
+- `public/presentacion.html`: las 8 diapositivas en HTML (sin Google Slides), cronómetro de texto por paso sin reproductor de video, guarda el tiempo restante por diapositiva en `localStorage` y al volver continúa; pitidos al llegar a 0:00. Enlace «Presentación» en el pie de `public/index.html`. Teclas: ← →, Espacio pausa, R reinicia, F pantalla completa.

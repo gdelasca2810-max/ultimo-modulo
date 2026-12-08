@@ -15,6 +15,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 - Cupo del bot (`api/cuotas.py`, SQL `db/cuota_chat.sql`): 10 preguntas con IA por chat, no se renuevan; solo cuentan las que usan IA (abiertas, sismos pasados, víctimas/daños). Al agotarlas el usuario pide 10 más y el admin (`TELEGRAM_CHAT_ID`) las aprueba con botones; el admin es ilimitado. Sin la tabla usa respaldo en memoria.
 - Privacidad: avisos públicos `public/privacidad.html` y `public/terminos.html` (responsable: Giancarlo De Las Casas, España; proyecto académico), consentimiento al registrarse (`acepta_aviso`), conversaciones 7 días (`MEMORIA_DIAS`), `/privacidad`, `/borrarmisdatos` y `POST /cuenta/eliminar`. Detalle en `docs/privacidad.md`.
 - IA del bot: pie «generada con IA» solo en respuestas redactadas por un modelo (`PIE_IA`), tope de tokens de salida `IA_MAX_TOKENS`, anti-inyección en `api/saneo.py`. Las preguntas sobre directrices/prompt (`/reglas`, «¿qué directrices tienes?») se declinan por código, sin describir las reglas ni enlazar al repositorio. Seguridad y cupos en `docs/seguridad.md`.
+- Presentación: `public/presentacion.html` (cronómetro por paso persistente, enlazada desde el pie de la web).
 - No commitear `.github/workflows/vigilancia_sismica.yml` (GitHub rechaza el push).
 
 ## Mapa de documentos (leer bajo demanda con `@`)
