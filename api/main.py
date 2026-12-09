@@ -669,64 +669,77 @@ def probar_alerta_demo(key: str = Query(default=""), destino: str = Query(...),
             "probabilidad_m65_7d": pred["probabilidad_m65_7d"]}
 
 
-class Difusion(BaseModel):
-    mensaje: str
+class Simulacro(BaseModel):
+    zona: str
     modo: str = "vista_previa"   # "vista_previa" = solo al administrador + recuento; "enviar" = a todos
-    confirmacion: str = ""       # debe ser el código que devolvió la vista previa de ESTE mismo texto
+    confirmacion: str = ""       # código que devolvió la vista previa de ESTA zona y ESTE usuario
 
 
-def _codigo_difusion(texto: str) -> str:
-    """Código atado al texto exacto: si cambia una letra tras la vista previa, hay que previsualizar de nuevo."""
-    clave = (os.getenv("CRON_SECRET", "") + "|difusion").encode()
-    return hmac.new(clave, texto.encode("utf-8"), "sha256").hexdigest()[:12]
+def _codigo_simulacro(user_id: str, zona: str) -> str:
+    clave = (os.environ.get("SUPABASE_SERVICE_KEY", "") + "|simulacro").encode()
+    return hmac.new(clave, f"{user_id}|{zona}".encode("utf-8"), "sha256").hexdigest()[:12]
 
 
-@app.post("/admin/difundir")
-def difundir_mensaje(datos: Difusion, key: str = Query(default="")):
-    """Mensaje del administrador a los usuarios con Telegram vinculado.
-
-    Siempre exige CRON_SECRET (aquí NO se permite el modo abierto). Dos pasos: 1) vista previa, que envía el mensaje
-    solo al administrador y devuelve a cuántos llegaría más un código; 2) envío real con ese código.
-    Texto plano (sin HTML), máximo 800 caracteres, con pie fijo que indica quién lo envía y cómo darse de baja."""
+@app.post("/admin/simulacro")
+def simulacro_vigilancia(datos: Simulacro, request: Request):
+    """DEMO: envía a todos los usuarios con Telegram vinculado el mismo mensaje que mandaría /vigilar para una zona,
+    con la etiqueta «SIMULACRO». Sin claves que teclear: se identifica con la sesión de Supabase y solo acepta al
+    administrador, que es quien tiene vinculado el chat de TELEGRAM_CHAT_ID. Dos pasos: vista previa (solo al
+    administrador) y envío con el código de esa vista previa."""
     import time
-    if not os.getenv("CRON_SECRET"):
-        raise HTTPException(status_code=503, detail="CRON_SECRET no está definido: el envío masivo queda desactivado")
-    _exigir_clave_cron(key)
-    texto = (datos.mensaje or "").strip()
-    if not texto or len(texto) > 800:
-        raise HTTPException(status_code=400, detail="El mensaje debe tener entre 1 y 800 caracteres")
-    tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
-    admin = os.environ["TELEGRAM_CHAT_ID"].strip()
+    token = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Inicia sesión primero")
     sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
-    filas = sb.table("vinculos_telegram").select("chat_id").execute().data or []
-    destinos = sorted({str(f["chat_id"]) for f in filas if f.get("chat_id")})
-    pie = ("\n\n— Mensaje del administrador del Monitor Sísmico (proyecto académico). "
-           "Para dejar de recibir avisos o borrar tus datos, escribe /borrarmisdatos al bot.")
-    cuerpo = "📢 " + texto + pie
-    codigo = _codigo_difusion(texto)
+    try:
+        user = sb.auth.get_user(token).user
+    except Exception:
+        user = None
+    if not user:
+        raise HTTPException(status_code=401, detail="Sesión no válida")
+    admin = os.environ["TELEGRAM_CHAT_ID"].strip()
+    propios = sb.table("vinculos_telegram").select("chat_id").eq("user_id", user.id).execute().data or []
+    if admin not in {str(f.get("chat_id")) for f in propios if f.get("chat_id")}:
+        raise HTTPException(status_code=403, detail="Solo el administrador puede enviar el simulacro")
+    zona = datos.zona
+    if zona not in ZONAS_T3 or zona not in artefacto["tasas_zona"]:
+        raise HTTPException(status_code=400, detail="Zona no reconocida")
 
-    def _enviar(chat_id: str) -> bool:
-        r = requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                          json={"chat_id": chat_id, "text": cuerpo}, timeout=10)
-        return r.ok
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+    ahora = datetime.now(timezone.utc)
+    catalogo, _ = construir_catalogo_t3(ahora)
+    f = features_vivas(ZONAS_T3, catalogo, int(ahora.timestamp()))[zona]
+    pred = calcular_prediccion(ConsultaRiesgo(
+        zona=zona, loc200_n96_con=f["loc200_n96_con"], loc200_n96_sin45=f["loc200_n96_sin45"],
+        loc500_n96_con=f["loc500_n96_con"], lat_n96_prof70_150=f["lat_n96_prof70_150"]))
+    estado_txt, frec_txt, resumen_simple = describir_nivel_usuario(
+        pred["multiplicador_riesgo"], pred["probabilidad_m65_7d"], pred["tasa_historica_7d"],
+        f["loc200_n96_con"], f["lat_n96_prof70_150"], f["loc500_n96_con"])
+    mensaje = ("🧪 <b>SIMULACRO de la demo</b> — así llegaría un aviso de vigilancia. No es una alerta real.\n\n"
+               + construir_mensaje_alerta(zona, estado_txt, resumen_simple, frec_txt, pred, 2.0,
+                                          f["loc200_n96_con"], f["loc200_n96_sin45"],
+                                          f["loc500_n96_con"], f["lat_n96_prof70_150"]))
+    filas = sb.table("vinculos_telegram").select("chat_id").execute().data or []
+    destinos = sorted({str(x["chat_id"]) for x in filas if x.get("chat_id")})
+    codigo = _codigo_simulacro(user.id, zona)
+    resumen = {"zona": zona, "multiplicador_riesgo": pred["multiplicador_riesgo"],
+               "probabilidad_m65_7d": pred["probabilidad_m65_7d"], "destinatarios": len(destinos)}
 
     if datos.modo != "enviar":
-        ok = _enviar(admin)
-        return {"modo": "vista_previa", "enviado_a_admin": ok, "destinatarios": len(destinos), "codigo": codigo}
+        enviar_lotes_telegram(tg_token, admin, [mensaje])
+        return {"modo": "vista_previa", "enviado_a_admin": True, "codigo": codigo, **resumen}
     if not hmac.compare_digest(datos.confirmacion or "", codigo):
-        raise HTTPException(status_code=400, detail="Falta la vista previa de este texto o el código no coincide")
+        raise HTTPException(status_code=400, detail="Haz primero la vista previa de esta zona")
     enviados = fallidos = 0
     for chat_id in destinos:
         try:
-            if _enviar(chat_id):
-                enviados += 1
-            else:
-                fallidos += 1
+            enviar_lotes_telegram(tg_token, chat_id, [mensaje])
+            enviados += 1
         except Exception:
             fallidos += 1
         time.sleep(0.06)  # muy por debajo del límite de Telegram (~30 mensajes/s)
-    print(f"[difusion] enviados={enviados} fallidos={fallidos} de {len(destinos)}", flush=True)
-    return {"modo": "enviar", "enviados": enviados, "fallidos": fallidos, "destinatarios": len(destinos)}
+    print(f"[simulacro] zona={zona} enviados={enviados} fallidos={fallidos} de {len(destinos)}", flush=True)
+    return {"modo": "enviar", "enviados": enviados, "fallidos": fallidos, **resumen}
 
 
 def enviar_progreso_tg(tg_token: str, chat_id: str, texto: str, msg_id: int | None = None):

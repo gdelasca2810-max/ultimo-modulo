@@ -377,7 +377,7 @@ footer a { color: inherit; text-decoration: underline; }
 .aviso-fondo[hidden] { display: none; }
 .aviso-caja { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); max-width: 460px; width: 100%; padding: 22px 22px 18px; }
 .aviso-caja h2 { margin: 0 0 8px; font-size: 1.15rem; }
-.dif-caja textarea, .dif-caja input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.dif-caja select, .dif-caja textarea, .dif-caja input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
 .dif-caja textarea { min-height: 110px; resize: vertical; }
 .dif-caja label { display: block; margin-top: 12px; font-size: .8rem; opacity: .85; }
 .dif-caja .btn { width: 100%; margin-top: 12px; }
@@ -706,13 +706,11 @@ footer a { color: inherit; text-decoration: underline; }
 
 <div class="aviso-fondo" id="dif-fondo" role="dialog" aria-modal="true" aria-labelledby="dif-titulo" hidden>
   <div class="aviso-caja dif-caja">
-    <h2 id="dif-titulo">📢 Enviar mensaje a los usuarios</h2>
-    <p style="font-size:.85rem;margin:0">Llega por Telegram a quienes tienen el bot vinculado. Primero recibes una vista previa solo tú; luego confirmas el envío.</p>
-    <label for="dif-key">Clave de administrador</label>
-    <input id="dif-key" type="password" autocomplete="off">
-    <label for="dif-msg">Mensaje (máx. 800 caracteres)</label>
-    <textarea id="dif-msg" maxlength="800"></textarea>
-    <button type="button" class="btn secondary" id="dif-prev" onclick="difusion('vista_previa')">1 · Enviarme la vista previa</button>
+    <h2 id="dif-titulo">📢 Simular un aviso de vigilancia</h2>
+    <p style="font-size:.85rem;margin:0">Envía por Telegram, a todos los usuarios con el bot vinculado, el mismo mensaje que mandaría la vigilancia automática de la zona elegida, marcado como «simulacro». Primero recibes una vista previa solo tú. Solo funciona con la sesión del administrador.</p>
+    <label for="dif-zona">Zona</label>
+    <select id="dif-zona"></select>
+    <button type="button" class="btn secondary" id="dif-prev" onclick="difusionPrevia()">1 · Enviarme la vista previa</button>
     <button type="button" class="btn" id="dif-env" onclick="difusionEnviar()" disabled>2 · Enviar a todos</button>
     <button type="button" class="btn secondary" onclick="cerrarDifusion()">Cerrar</button>
     <p id="dif-res" class="msg" style="margin:10px 0 0;white-space:pre-wrap"></p>
@@ -1575,41 +1573,42 @@ document.getElementById('zonas-body').addEventListener('click', e => { const tr 
 document.getElementById('top3-grid').addEventListener('click', e => { const c = e.target.closest('[data-zona]'); if (c) irAZona(c.dataset.zona); });
 iniciarMapa();
 
-let difCodigo = '', difTexto = '', difTotal = 0;
-function abrirDifusion() { document.getElementById('dif-fondo').hidden = false; }
-function cerrarDifusion() {
-  document.getElementById('dif-fondo').hidden = true;
-  document.getElementById('dif-key').value = '';  // la clave nunca se guarda
+let difCodigo = '', difZona = '', difTotal = 0;
+function abrirDifusion() {
+  const sel = document.getElementById('dif-zona');
+  if (!sel.options.length) {
+    const orden = [...zonasCache].sort((x, y) => (multDe(y) ?? -1) - (multDe(x) ?? -1));
+    orden.forEach(z => { const o = document.createElement('option'); o.value = z.zona; o.textContent = z.zona + (multDe(z) != null ? ' · ×' + Number(multDe(z)).toFixed(2) : ''); sel.appendChild(o); });
+    sel.addEventListener('change', () => { document.getElementById('dif-env').disabled = true; });
+  }
+  document.getElementById('dif-fondo').hidden = false;
 }
-document.getElementById('dif-msg').addEventListener('input', () => {
-  if (document.getElementById('dif-msg').value.trim() !== difTexto) document.getElementById('dif-env').disabled = true;
-});
+function cerrarDifusion() { document.getElementById('dif-fondo').hidden = true; }
 async function difusion(modo, confirmacion) {
   const res = document.getElementById('dif-res');
-  const key = document.getElementById('dif-key').value.trim();
-  const mensaje = document.getElementById('dif-msg').value.trim();
-  if (!key || !mensaje) { res.textContent = 'Falta la clave o el mensaje.'; return null; }
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { res.textContent = 'Inicia sesión con la cuenta de administrador.'; return null; }
   res.textContent = 'Enviando...';
   try {
-    const r = await fetch(API + '/admin/difundir?key=' + encodeURIComponent(key), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mensaje, modo, confirmacion: confirmacion || '' }) });
+    const r = await fetch(API + '/admin/simulacro', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ zona: document.getElementById('dif-zona').value, modo, confirmacion: confirmacion || '' }) });
     const d = await r.json();
     if (!r.ok) { res.textContent = 'Error: ' + (d.detail || r.status); return null; }
     return d;
   } catch (e) { res.textContent = 'Error de red: ' + e.message; return null; }
 }
-document.getElementById('dif-prev').addEventListener('click', async () => {
+async function difusionPrevia() {
   const d = await difusion('vista_previa'); if (!d) return;
-  difCodigo = d.codigo; difTexto = document.getElementById('dif-msg').value.trim(); difTotal = d.destinatarios;
-  document.getElementById('dif-res').textContent = (d.enviado_a_admin ? '✅ Vista previa enviada a tu Telegram.' : '⚠️ No pude enviarte la vista previa.')
-    + '\nLlegaría a ' + difTotal + ' usuario(s). Si está bien, pulsa «2 · Enviar a todos».';
-  document.getElementById('dif-env').disabled = !d.enviado_a_admin;
-});
+  difCodigo = d.codigo; difZona = d.zona; difTotal = d.destinatarios;
+  document.getElementById('dif-res').textContent = '✅ Vista previa enviada a tu Telegram (' + d.zona + ', ×' + d.multiplicador_riesgo + ').'
+    + ' Llegaría a ' + difTotal + ' usuario(s). Si está bien, pulsa «2 · Enviar a todos».';
+  document.getElementById('dif-env').disabled = false;
+}
 async function difusionEnviar() {
-  if (!confirm('¿Enviar este mensaje a ' + difTotal + ' usuario(s)? No se puede deshacer.')) return;
+  if (!confirm('¿Enviar el simulacro de ' + difZona + ' a ' + difTotal + ' usuario(s)?')) return;
   const d = await difusion('enviar', difCodigo); if (!d) return;
-  document.getElementById('dif-res').textContent = '✅ Enviado a ' + d.enviados + ' de ' + d.destinatarios + ' (fallidos: ' + d.fallidos + ').';
+  document.getElementById('dif-res').textContent = '✅ Simulacro enviado a ' + d.enviados + ' de ' + d.destinatarios + ' usuario(s).';
   document.getElementById('dif-env').disabled = true;
 }
 iniciarTablero();
