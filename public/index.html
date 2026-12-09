@@ -377,6 +377,12 @@ footer a { color: inherit; text-decoration: underline; }
 .aviso-fondo[hidden] { display: none; }
 .aviso-caja { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); max-width: 460px; width: 100%; padding: 22px 22px 18px; }
 .aviso-caja h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.dif-caja textarea, .dif-caja input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.dif-caja textarea { min-height: 110px; resize: vertical; }
+.dif-caja label { display: block; margin-top: 12px; font-size: .8rem; opacity: .85; }
+.dif-caja .btn { width: 100%; margin-top: 12px; }
+.dif-caja .btn[disabled] { opacity: .4; cursor: not-allowed; }
+
 .aviso-caja p { margin: 0 0 12px; font-size: .92rem; line-height: 1.5; color: var(--muted); }
 .aviso-caja a { color: var(--accent); }
 .aviso-caja .consent { color: var(--text); opacity: 1; margin: 12px 0 16px; }
@@ -429,6 +435,7 @@ footer a { color: inherit; text-decoration: underline; }
           <button class="icon-btn" onclick="cerrarSesion()">Salir</button>
         </div>
         <a class="icon-btn" href="/presentacion.html" style="text-decoration:none">▶ Presentación</a>
+        <button class="icon-btn" type="button" onclick="abrirDifusion()">📢 Enviar mensaje</button>
         <button class="icon-btn" onclick="alternarTema()" aria-label="Cambiar tema claro u oscuro">◐ Tema</button>
       </div>
     </div>
@@ -697,6 +704,20 @@ footer a { color: inherit; text-decoration: underline; }
 
 <footer>Datos: USGS · Modelo propio de IA · Es una estimación estadística, no un pronóstico. Ante un sismo real, sigue las indicaciones de protección civil.<br>Mapa base © Esri, HERE, Garmin, OpenStreetMap contributors<br><a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a> · <a href="/presentacion.html">Presentación</a><span id="fila-cuenta" hidden> · <a href="#" onclick="eliminarCuenta(event)">Eliminar mi cuenta</a></span></footer>
 
+<div class="aviso-fondo" id="dif-fondo" role="dialog" aria-modal="true" aria-labelledby="dif-titulo" hidden>
+  <div class="aviso-caja dif-caja">
+    <h2 id="dif-titulo">📢 Enviar mensaje a los usuarios</h2>
+    <p style="font-size:.85rem;margin:0">Llega por Telegram a quienes tienen el bot vinculado. Primero recibes una vista previa solo tú; luego confirmas el envío.</p>
+    <label for="dif-key">Clave de administrador</label>
+    <input id="dif-key" type="password" autocomplete="off">
+    <label for="dif-msg">Mensaje (máx. 800 caracteres)</label>
+    <textarea id="dif-msg" maxlength="800"></textarea>
+    <button type="button" class="btn secondary" id="dif-prev" onclick="difusion('vista_previa')">1 · Enviarme la vista previa</button>
+    <button type="button" class="btn" id="dif-env" onclick="difusionEnviar()" disabled>2 · Enviar a todos</button>
+    <button type="button" class="btn secondary" onclick="cerrarDifusion()">Cerrar</button>
+    <p id="dif-res" class="msg" style="margin:10px 0 0;white-space:pre-wrap"></p>
+  </div>
+</div>
 <div class="aviso-fondo" id="aviso-fondo" role="dialog" aria-modal="true" aria-labelledby="aviso-titulo" hidden>
   <div class="aviso-caja">
     <h2 id="aviso-titulo">Antes de continuar</h2>
@@ -1553,6 +1574,44 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 document.getElementById('zonas-body').addEventListener('click', e => { const tr = e.target.closest('tr[data-zona]'); if (tr) irAZona(tr.dataset.zona); });
 document.getElementById('top3-grid').addEventListener('click', e => { const c = e.target.closest('[data-zona]'); if (c) irAZona(c.dataset.zona); });
 iniciarMapa();
+
+let difCodigo = '', difTexto = '', difTotal = 0;
+function abrirDifusion() { document.getElementById('dif-fondo').hidden = false; }
+function cerrarDifusion() {
+  document.getElementById('dif-fondo').hidden = true;
+  document.getElementById('dif-key').value = '';  // la clave nunca se guarda
+}
+document.getElementById('dif-msg').addEventListener('input', () => {
+  if (document.getElementById('dif-msg').value.trim() !== difTexto) document.getElementById('dif-env').disabled = true;
+});
+async function difusion(modo, confirmacion) {
+  const res = document.getElementById('dif-res');
+  const key = document.getElementById('dif-key').value.trim();
+  const mensaje = document.getElementById('dif-msg').value.trim();
+  if (!key || !mensaje) { res.textContent = 'Falta la clave o el mensaje.'; return null; }
+  res.textContent = 'Enviando...';
+  try {
+    const r = await fetch(API + '/admin/difundir?key=' + encodeURIComponent(key), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mensaje, modo, confirmacion: confirmacion || '' }) });
+    const d = await r.json();
+    if (!r.ok) { res.textContent = 'Error: ' + (d.detail || r.status); return null; }
+    return d;
+  } catch (e) { res.textContent = 'Error de red: ' + e.message; return null; }
+}
+document.getElementById('dif-prev').addEventListener('click', async () => {
+  const d = await difusion('vista_previa'); if (!d) return;
+  difCodigo = d.codigo; difTexto = document.getElementById('dif-msg').value.trim(); difTotal = d.destinatarios;
+  document.getElementById('dif-res').textContent = (d.enviado_a_admin ? '✅ Vista previa enviada a tu Telegram.' : '⚠️ No pude enviarte la vista previa.')
+    + '\nLlegaría a ' + difTotal + ' usuario(s). Si está bien, pulsa «2 · Enviar a todos».';
+  document.getElementById('dif-env').disabled = !d.enviado_a_admin;
+});
+async function difusionEnviar() {
+  if (!confirm('¿Enviar este mensaje a ' + difTotal + ' usuario(s)? No se puede deshacer.')) return;
+  const d = await difusion('enviar', difCodigo); if (!d) return;
+  document.getElementById('dif-res').textContent = '✅ Enviado a ' + d.enviados + ' de ' + d.destinatarios + ' (fallidos: ' + d.fallidos + ').';
+  document.getElementById('dif-env').disabled = true;
+}
 iniciarTablero();
 iniciarPanel();
 try { if (localStorage.getItem('vista') === 'tablero') mostrarVista('tablero'); } catch (e) {}
