@@ -179,3 +179,7 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-09 — Presentación web con cronómetro
 - `public/presentacion.html`: las 8 diapositivas en HTML (sin Google Slides), cronómetro de texto por paso sin reproductor de video, guarda el tiempo restante por diapositiva en `localStorage` y al volver continúa; pitidos al llegar a 0:00. Enlace «Presentación» en el pie de `public/index.html`. Teclas: ← →, Espacio pausa, R reinicia, F pantalla completa.
+
+## 2026-12-09 — Difusión a usuarios y análisis de ventanas
+- `POST /admin/difundir` (api/main.py) y `public/difundir-admin.html`: mensaje del administrador a los usuarios con Telegram vinculado; exige CRON_SECRET (503 si no existe), vista previa solo al admin con código atado al texto, luego envío con confirmación.
+- Análisis (sin cambios en el modelo): ventanas de 24/48/72 h no mejoran el modelo (ROC-AUC 0,643–0,646 frente a 0,647 con 96 h); los enjambres (≥3 cercanos sin réplicas en 24 h) dan ~9× lo normal pero en muy pocos días; los terremotos grandes casi siempre llegan sin enjambre previo. Corregido: el ×3,48 de Kamchatka fue DESPUÉS del M8,8, no antes.

@@ -669,6 +669,66 @@ def probar_alerta_demo(key: str = Query(default=""), destino: str = Query(...),
             "probabilidad_m65_7d": pred["probabilidad_m65_7d"]}
 
 
+class Difusion(BaseModel):
+    mensaje: str
+    modo: str = "vista_previa"   # "vista_previa" = solo al administrador + recuento; "enviar" = a todos
+    confirmacion: str = ""       # debe ser el código que devolvió la vista previa de ESTE mismo texto
+
+
+def _codigo_difusion(texto: str) -> str:
+    """Código atado al texto exacto: si cambia una letra tras la vista previa, hay que previsualizar de nuevo."""
+    clave = (os.getenv("CRON_SECRET", "") + "|difusion").encode()
+    return hmac.new(clave, texto.encode("utf-8"), "sha256").hexdigest()[:12]
+
+
+@app.post("/admin/difundir")
+def difundir_mensaje(datos: Difusion, key: str = Query(default="")):
+    """Mensaje del administrador a los usuarios con Telegram vinculado.
+
+    Siempre exige CRON_SECRET (aquí NO se permite el modo abierto). Dos pasos: 1) vista previa, que envía el mensaje
+    solo al administrador y devuelve a cuántos llegaría más un código; 2) envío real con ese código.
+    Texto plano (sin HTML), máximo 800 caracteres, con pie fijo que indica quién lo envía y cómo darse de baja."""
+    import time
+    if not os.getenv("CRON_SECRET"):
+        raise HTTPException(status_code=503, detail="CRON_SECRET no está definido: el envío masivo queda desactivado")
+    _exigir_clave_cron(key)
+    texto = (datos.mensaje or "").strip()
+    if not texto or len(texto) > 800:
+        raise HTTPException(status_code=400, detail="El mensaje debe tener entre 1 y 800 caracteres")
+    tg_token = os.environ["TELEGRAM_BOT_TOKEN"]
+    admin = os.environ["TELEGRAM_CHAT_ID"].strip()
+    sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    filas = sb.table("vinculos_telegram").select("chat_id").execute().data or []
+    destinos = sorted({str(f["chat_id"]) for f in filas if f.get("chat_id")})
+    pie = ("\n\n— Mensaje del administrador del Monitor Sísmico (proyecto académico). "
+           "Para dejar de recibir avisos o borrar tus datos, escribe /borrarmisdatos al bot.")
+    cuerpo = "📢 " + texto + pie
+    codigo = _codigo_difusion(texto)
+
+    def _enviar(chat_id: str) -> bool:
+        r = requests.post(f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                          json={"chat_id": chat_id, "text": cuerpo}, timeout=10)
+        return r.ok
+
+    if datos.modo != "enviar":
+        ok = _enviar(admin)
+        return {"modo": "vista_previa", "enviado_a_admin": ok, "destinatarios": len(destinos), "codigo": codigo}
+    if not hmac.compare_digest(datos.confirmacion or "", codigo):
+        raise HTTPException(status_code=400, detail="Falta la vista previa de este texto o el código no coincide")
+    enviados = fallidos = 0
+    for chat_id in destinos:
+        try:
+            if _enviar(chat_id):
+                enviados += 1
+            else:
+                fallidos += 1
+        except Exception:
+            fallidos += 1
+        time.sleep(0.06)  # muy por debajo del límite de Telegram (~30 mensajes/s)
+    print(f"[difusion] enviados={enviados} fallidos={fallidos} de {len(destinos)}", flush=True)
+    return {"modo": "enviar", "enviados": enviados, "fallidos": fallidos, "destinatarios": len(destinos)}
+
+
 def enviar_progreso_tg(tg_token: str, chat_id: str, texto: str, msg_id: int | None = None):
     try:
         requests.post(

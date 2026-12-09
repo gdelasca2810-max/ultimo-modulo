@@ -16,6 +16,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 - Privacidad: avisos públicos `public/privacidad.html` y `public/terminos.html` (responsable: Giancarlo De Las Casas, España; proyecto académico), consentimiento al registrarse (`acepta_aviso`), conversaciones 7 días (`MEMORIA_DIAS`), `/privacidad`, `/borrarmisdatos` y `POST /cuenta/eliminar`. Detalle en `docs/privacidad.md`.
 - IA del bot: pie «generada con IA» solo en respuestas redactadas por un modelo (`PIE_IA`), tope de tokens de salida `IA_MAX_TOKENS`, anti-inyección en `api/saneo.py`. Las preguntas sobre directrices/prompt (`/reglas`, «¿qué directrices tienes?») se declinan por código, sin describir las reglas ni enlazar al repositorio. Seguridad y cupos en `docs/seguridad.md`.
 - Presentación: `public/presentacion.html` (cronómetro por paso persistente, enlazada desde el pie de la web).
+- Difusión a usuarios: `POST /admin/difundir` + `public/difundir-admin.html` (solo con CRON_SECRET; vista previa a ti y confirmación antes de enviar a todos los de `vinculos_telegram`; texto plano ≤800).
 - No commitear `.github/workflows/vigilancia_sismica.yml` (GitHub rechaza el push).
 
 ## Mapa de documentos (leer bajo demanda con `@`)
