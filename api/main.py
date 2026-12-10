@@ -17,6 +17,7 @@ import requests
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from supabase import create_client
@@ -74,6 +75,19 @@ def _mensaje_claro(err: dict) -> str:
 async def error_de_validacion(_request: Request, exc: RequestValidationError):
     mensajes = list(dict.fromkeys(_mensaje_claro(e) for e in exc.errors()))
     return JSONResponse(status_code=422, content={"detail": " ".join(mensajes), "errores": mensajes})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def error_http(_request: Request, exc: StarletteHTTPException):
+    """Igual que el manejador por defecto, salvo el texto en inglés de FastAPI para un cuerpo ilegible."""
+    detalle = exc.detail
+    if detalle == "There was an error parsing the body":
+        detalle = "No se pudo leer lo que enviaste. Envía un JSON válido en UTF-8 (revisa llaves, comillas y que no haya caracteres extraños)."
+    elif exc.status_code == 404 and detalle == "Not Found":
+        detalle = "Esa dirección no existe en esta API. Prueba /docs para ver las disponibles."
+    elif exc.status_code == 405 and detalle == "Method Not Allowed":
+        detalle = "Ese método no está permitido en esta dirección (por ejemplo, /predict se usa con POST, no abriéndola en el navegador)."
+    return JSONResponse({"detail": detalle}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 
 app.add_middleware(

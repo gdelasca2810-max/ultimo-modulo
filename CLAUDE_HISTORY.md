@@ -191,3 +191,4 @@ Una entrada por sesión, la más reciente arriba. Formato:
 
 ## 2026-12-10 — Zonas tolerantes en /predict
 - El profesor escribió `japon ne` en minúsculas y fallaba. `resolver_zona` acepta mayúsculas, tildes y espacios de más y responde con el nombre oficial; sin alias geográficos (`Japon` sigue dando 404). El 404 sugiere zonas parecidas y lista las 20 válidas; nuevo `GET /zonas`. Decisión: sin RAG para esto (solo 20 zonas, latencia/coste y riesgo de elegir mal la región). Commits 3c7a941 y 5afe71a; probado en producción.
+- Mismo día: manejador de `StarletteHTTPException` que traduce «error parsing the body» (400), «Not Found» y «Method Not Allowed» a español claro; el resto de errores HTTP no cambia.
