@@ -1,4 +1,6 @@
 import csv
+import difflib
+import unicodedata
 import hmac
 import html
 import io
@@ -153,12 +155,37 @@ def modo_baseline_activo() -> bool:
     return os.getenv("MODO_PREDICCION", "modelo").strip().lower() in {"baseline_zona", "baseline"}
 
 
+def _sin_tildes(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def mensaje_zona_desconocida(zona: str) -> str:
+    """Mensaje 404 útil: sugiere zonas parecidas y lista las válidas (sin repetir HTML/código del usuario)."""
+    validas = sorted(artefacto["tasas_zona"])
+    buscada = _sin_tildes(zona)
+    sugeridas = [z for z in validas if buscada and (buscada in _sin_tildes(z) or _sin_tildes(z) in buscada)]
+    for z in difflib.get_close_matches(zona, validas, n=3, cutoff=0.5):
+        if z not in sugeridas:
+            sugeridas.append(z)
+    texto = "No reconocemos esa zona. "
+    if sugeridas:
+        texto += "¿Quisiste decir: " + " · ".join(f"«{z}»" for z in sugeridas[:5]) + "? "
+    texto += "Zonas disponibles: " + ", ".join(f"«{z}»" for z in validas) + ". Escríbela exactamente así."
+    return texto
+
+
+@app.get("/zonas")
+def listar_zonas():
+    """Nombres exactos de las zonas que acepta /predict."""
+    return {"zonas": sorted(artefacto["tasas_zona"])}
+
+
 def calcular_prediccion(datos: ConsultaRiesgo):
     # No se sustituyen zonas por aliases geográficos no validados: una zona
     # ausente debe fallar de forma explícita, no heredar riesgo de otra región.
     zona_modelo = datos.zona
     if zona_modelo not in artefacto["tasas_zona"]:
-        raise HTTPException(status_code=404, detail="No reconocemos esa zona. Escríbela exactamente como aparece en la web (por ejemplo «Japon NE»).")
+        raise HTTPException(status_code=404, detail=mensaje_zona_desconocida(datos.zona))
 
     tasa_base = float(artefacto["tasas_zona"][zona_modelo])
 
