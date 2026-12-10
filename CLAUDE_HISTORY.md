@@ -188,3 +188,6 @@ Una entrada por sesión, la más reciente arriba. Formato:
 ## 2026-12-10 — Validación de entradas de /predict
 - El profesor probó números negativos y la API los aceptaba (devolvía la tasa normal ×0,98). `ConsultaRiesgo` ahora exige enteros 0–2000, `sin45 ≤ con ≤ loc500` y zona de 1–80 caracteres; si no, 422.
 - Errores en español claro (`RequestValidationError` → `detail` + lista `errores`); 404 de zona con mensaje fijo sin repetir el texto del usuario. El modelo no cambió. Commit 0f3e36f.
+
+## 2026-12-10 — Zonas tolerantes en /predict
+- El profesor escribió `japon ne` en minúsculas y fallaba. `resolver_zona` acepta mayúsculas, tildes y espacios de más y responde con el nombre oficial; sin alias geográficos (`Japon` sigue dando 404). El 404 sugiere zonas parecidas y lista las 20 válidas; nuevo `GET /zonas`. Decisión: sin RAG para esto (solo 20 zonas, latencia/coste y riesgo de elegir mal la región). Commits 3c7a941 y 5afe71a; probado en producción.

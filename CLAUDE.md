@@ -17,7 +17,7 @@ Guía para Claude Code en este proyecto. Aquí solo van **reglas y hechos vigent
 - IA del bot: pie «generada con IA» solo en respuestas redactadas por un modelo (`PIE_IA`), tope de tokens de salida `IA_MAX_TOKENS`, anti-inyección en `api/saneo.py`. Las preguntas sobre directrices/prompt (`/reglas`, «¿qué directrices tienes?») se declinan por código, sin describir las reglas ni enlazar al repositorio. Seguridad y cupos en `docs/seguridad.md`.
 - Presentación: `public/presentacion.html` (cronómetro por paso persistente, enlazada desde el pie de la web).
 - Simulacro de vigilancia: `POST /admin/simulacro` con botón «Enviar mensaje» en la barra superior de `public/index.html` (sin teclear claves: sesión de Supabase del administrador = quien tiene vinculado TELEGRAM_CHAT_ID; vista previa a ti y confirmación; mensaje de vigilancia marcado «SIMULACRO» a todos los de `vinculos_telegram`).
-- `/predict` valida la entrada (`ConsultaRiesgo`): enteros 0–2000, `sin45 ≤ con ≤ loc500`, zona 1–80 caracteres; 422 con mensajes en español claro (manejador `RequestValidationError`).
+- `/predict` valida la entrada (`ConsultaRiesgo`): enteros 0–2000, `sin45 ≤ con ≤ loc500`, zona 1–80 caracteres; 422 con mensajes en español claro (manejador `RequestValidationError`). La zona se acepta sin importar mayúsculas/tildes/espacios (`resolver_zona`, devuelve el nombre oficial); «Japon» no se resuelve (sin alias geográficos): el 404 sugiere parecidas y lista las 20; `GET /zonas` devuelve los nombres exactos.
 - No commitear `.github/workflows/vigilancia_sismica.yml` (GitHub rechaza el push).
 
 ## Mapa de documentos (leer bajo demanda con `@`)
