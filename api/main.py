@@ -156,7 +156,22 @@ def modo_baseline_activo() -> bool:
 
 
 def _sin_tildes(texto: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn").lower().strip()
+    sin = "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
+    return " ".join(sin.lower().split())
+
+
+def resolver_zona(zona: str) -> str | None:
+    """Nombre oficial de la zona, tolerando mayúsculas, tildes y espacios de más; None si no existe.
+
+    Solo corrige la ESCRITURA («japón ne» → «Japon NE»). No hay alias geográficos: «Japon» sigue sin resolverse.
+    Si la forma normalizada coincidiera con más de una zona, tampoco se resuelve.
+    """
+    tasas = artefacto["tasas_zona"]
+    if zona in tasas:
+        return zona
+    buscada = _sin_tildes(zona)
+    coincidencias = [z for z in tasas if _sin_tildes(z) == buscada]
+    return coincidencias[0] if len(coincidencias) == 1 else None
 
 
 def mensaje_zona_desconocida(zona: str) -> str:
@@ -183,8 +198,8 @@ def listar_zonas():
 def calcular_prediccion(datos: ConsultaRiesgo):
     # No se sustituyen zonas por aliases geográficos no validados: una zona
     # ausente debe fallar de forma explícita, no heredar riesgo de otra región.
-    zona_modelo = datos.zona
-    if zona_modelo not in artefacto["tasas_zona"]:
+    zona_modelo = resolver_zona(datos.zona)
+    if zona_modelo is None:
         raise HTTPException(status_code=404, detail=mensaje_zona_desconocida(datos.zona))
 
     tasa_base = float(artefacto["tasas_zona"][zona_modelo])
@@ -199,7 +214,7 @@ def calcular_prediccion(datos: ConsultaRiesgo):
             raise HTTPException(status_code=503, detail="Baseline por zona no disponible para esta zona")
         tasa_baseline = float(entrada["tasa"])
         return {
-            "zona": datos.zona,
+            "zona": zona_modelo,
             "version_modelo": VERSION_BASELINE,
             "probabilidad_m65_7d": round(tasa_baseline, 5),
             "tasa_historica_7d": round(tasa_baseline, 5),
@@ -303,7 +318,7 @@ def calcular_prediccion(datos: ConsultaRiesgo):
     es_elevado = multiplicador >= 2.0 and prob_7d >= 0.025 and local_activo
 
     return {
-        "zona": datos.zona,
+        "zona": zona_modelo,
         "version_modelo": artefacto.get("version", "v1"),
         "regimen": regimen,
         "explicacion_regimen": explicacion_regimen,
