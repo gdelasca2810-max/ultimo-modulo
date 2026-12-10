@@ -14,8 +14,9 @@ import numpy as np
 import requests
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field, model_validator
 from supabase import create_client
 
 try:  # Render arranca con `uvicorn api.main:app` (paquete); los tests importan `main` suelto
@@ -34,6 +35,44 @@ except ImportError:
     import saneo as sn
 
 app = FastAPI(title="API Riesgo Sísmico Relativo (USGS)")
+
+NOMBRES_CAMPO = {
+    "zona": "la zona",
+    "loc200_n96_con": "«loc200_n96_con» (sismos cercanos, a ≤300 km)",
+    "loc200_n96_sin45": "«loc200_n96_sin45» (enjambre: cercanos sin réplicas)",
+    "loc500_n96_con": "«loc500_n96_con» (sismos a ≤500 km)",
+    "lat_n96_prof70_150": "«lat_n96_prof70_150» (sismos profundos de 70 a 150 km)",
+}
+
+
+def _mensaje_claro(err: dict) -> str:
+    """Traduce un error técnico de validación a una frase en español corriente."""
+    loc = [str(p) for p in err.get("loc", []) if p != "body"]
+    campo = NOMBRES_CAMPO.get(loc[0], f"«{loc[0]}»") if loc else "los datos"
+    tipo = err.get("type", "")
+    if tipo == "missing":
+        return f"Falta {campo}. Es obligatorio."
+    if tipo in ("greater_than_equal", "less_than_equal"):
+        if tipo == "greater_than_equal":
+            return f"{campo[0].upper() + campo[1:]} no puede ser negativo: es un conteo de sismos, así que debe ser 0 o más."
+        return f"{campo[0].upper() + campo[1:]} es demasiado grande: el máximo admitido es {MAX_CONTEO_96H}."
+    if tipo in ("int_parsing", "int_from_float", "int_type"):
+        return f"{campo[0].upper() + campo[1:]} debe ser un número entero (0, 1, 2…), sin letras, decimales ni símbolos."
+    if tipo in ("string_type", "string_too_short", "string_too_long"):
+        return "La zona debe ser un texto de 1 a 80 caracteres (por ejemplo «Japon NE»)."
+    if tipo == "value_error":
+        return str(err.get("msg", "")).replace("Value error, ", "").replace("loc200_n96_sin45", "el enjambre (sin45)") \
+            .replace("loc200_n96_con", "los cercanos (con)").replace("loc500_n96_con", "los de ≤500 km")
+    if tipo in ("json_invalid", "model_attributes_type"):
+        return "El formato enviado no es un JSON válido. Revisa las llaves, comillas y comas."
+    return f"Dato no válido en {campo}."
+
+
+@app.exception_handler(RequestValidationError)
+async def error_de_validacion(_request: Request, exc: RequestValidationError):
+    mensajes = list(dict.fromkeys(_mensaje_claro(e) for e in exc.errors()))
+    return JSONResponse(status_code=422, content={"detail": " ".join(mensajes), "errores": mensajes})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -75,12 +114,25 @@ ZONAS_COORDS = {
 }
 
 
+MAX_CONTEO_96H = 2000  # tope físico muy holgado: la mayor réplica-cascada registrada en 96 h ronda los cientos
+
+
 class ConsultaRiesgo(BaseModel):
-    zona: str
-    loc200_n96_con: int
-    loc200_n96_sin45: int
-    loc500_n96_con: int
-    lat_n96_prof70_150: int
+    """Conteos de sismos en 96 h: enteros ≥ 0 y coherentes entre sí (rechaza lo imposible con 422)."""
+    zona: str = Field(min_length=1, max_length=80)
+    loc200_n96_con: int = Field(ge=0, le=MAX_CONTEO_96H)
+    loc200_n96_sin45: int = Field(ge=0, le=MAX_CONTEO_96H)
+    loc500_n96_con: int = Field(ge=0, le=MAX_CONTEO_96H)
+    lat_n96_prof70_150: int = Field(ge=0, le=MAX_CONTEO_96H)
+
+    @model_validator(mode="after")
+    def _coherencia(self):
+        # ≤300 km está contenido en ≤500 km (mismos filtros) y «sin réplicas» está contenido en «con».
+        if self.loc200_n96_sin45 > self.loc200_n96_con:
+            raise ValueError("loc200_n96_sin45 no puede ser mayor que loc200_n96_con (es un subconjunto)")
+        if self.loc200_n96_con > self.loc500_n96_con:
+            raise ValueError("loc200_n96_con no puede ser mayor que loc500_n96_con (≤300 km está dentro de ≤500 km)")
+        return self
 
 
 BASELINE_PATH = Path(__file__).parent / "baseline_tasa_zona.json"
@@ -106,7 +158,7 @@ def calcular_prediccion(datos: ConsultaRiesgo):
     # ausente debe fallar de forma explícita, no heredar riesgo de otra región.
     zona_modelo = datos.zona
     if zona_modelo not in artefacto["tasas_zona"]:
-        raise HTTPException(status_code=404, detail=f"Zona no reconocida: {datos.zona}")
+        raise HTTPException(status_code=404, detail="No reconocemos esa zona. Escríbela exactamente como aparece en la web (por ejemplo «Japon NE»).")
 
     tasa_base = float(artefacto["tasas_zona"][zona_modelo])
 
